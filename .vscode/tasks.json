@@ -1,0 +1,26 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "type": "shell",
+            "label": "Raylib: Build and Run",
+            "command": "g++ -std=c++20 -fmodules -I 'C:\\raylib\\include' -I 'C:\\Users\\Enititayo Oyewole\\vcpkg\\installed\\x64-windows\\include\\eigen3' -c variables.cpp objects.cpp ; if ($?) { g++ -std=c++20 -fmodules -I 'C:\\raylib\\include' -I 'C:\\Users\\Enititayo Oyewole\\vcpkg\\installed\\x64-windows\\include\\eigen3' -L 'C:\\raylib\\lib' -g simulation.cpp variables.o objects.o -o simulation.exe -lraylib -lopengl32 -lgdi32 -lwinmm } ; if ($?) { .\\simulation.exe }",
+            "options": {
+                "cwd": "${workspaceFolder}\\Simulation\\src"
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "focus": true,
+                "clear": true
+            }
+        }
+    ]
+}
