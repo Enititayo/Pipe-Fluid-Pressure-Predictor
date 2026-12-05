@@ -11,63 +11,14 @@ export module objects;
 //Use namespace std for clean writing
 using namespace std;
 
-//Create Fluid Object
-export class Fluid {
-    public:
-        float ρ;
-        float volume;
-        float dT;
-        vector <vector<vector<Vector3>>> position;
-        vector <vector<vector<Vector3>>> velocity;
-        vector <vector<vector<Vector3>>> pressure;
-
-        //Create constructor
-        Fluid (float rho, float vol){
-            //Initialise important variables
-            ρ = rho;
-            volume = vol;
-        }
-
-        //Draw Fluid
-        void draw (){
-            //Loop through the 3 Levels of the list
-            for (int i = 0; i < position.size(); i++){
-                for (int a = 0; a < position[i].size(); a++){
-                    for (int b = 0; b < position[i][a].size(); b++){
-                        //Calculate length, width and height
-                        float dx = volume / (y * z);
-                        float dy = volume / (x * z);
-                        float dz = volume / (x * y);
-
-                        //Draw Each Grid
-                        DrawCube(position[i][a][b],dz, dy, dx, SKYBLUE);
-                    }
-                }
-            }
-        }
-
-        //Update fluid physics
-        void fluid_physics (Model* pipeModel){}
-
-        //Update fluid position
-        void update (){
-            //Loop through the 3 Levels of the list
-            for (int i = 0; i < position.size(); i++){
-                for (int a = 0; a < position[i].size(); a++){
-                    for (int b = 0; b < position[i][a].size(); b++){
-                        //Update Fluid Position
-                        position[i][a][b] += Vector3Scale(velocity[i][a][b], dT);
-                    }
-                }
-            }
-        }
-};
-
 //Create Pipe Object
 export class Pipe {
     public:
         Model pipeModel;
         Vector3 position;
+        vector <vector<vector<float>>> pressure;
+        vector <vector<vector<float>>> is_wall;
+        vector <vector<vector<float>>> grid_label
 
         //Create Constructor
         Pipe (char* fileName, Vector3 pos){
@@ -79,5 +30,54 @@ export class Pipe {
         //Draw the Pipe
         void draw (){
             DrawModel(pipeModel, position, 1.0, RAYWHITE);
+        }
+};
+
+//Create FluidSolver Object
+export class FluidSolver {
+    public:
+        float ρ;
+        float volume;
+        float dT;
+        Pipe& pipe;
+        vector <vector<vector<Vector3>>> position;
+        vector <vector<vector<Vector3>>> velocity_i;
+        vector <vector<vector<Vector3>>> velocity_f;
+
+        //Create constructor
+        Fluid (float rho, float vol, Pipe& currPipe){
+            //Initialise important variables
+            ρ = rho;
+            volume = vol;
+            pipe = currPipe;
+        }
+
+        //Draw Fluid
+        void draw (){
+            //Loop through the 3 Levels of the list
+            for (int i = 0; i < position.size(); i++){
+                for (int a = 0; a < position[i].size(); a++){
+                    for (int b = 0; b < position[i][a].size(); b++){
+                        //Draw Each Grid
+                        DrawCube(position[i][a][b], dz, dy, dx, SKYBLUE);
+                    }
+                }
+            }
+        }
+
+        //Update fluid physics
+        void fluid_physics (){}
+
+        //Update fluid position
+        void update (){
+            //Loop through the 3 Levels of the list
+            for (int i = 0; i < position.size(); i++){
+                for (int a = 0; a < position[i].size(); a++){
+                    for (int b = 0; b < position[i][a].size(); b++){
+                        //Update Fluid Position
+                        position[i][a][b] += Vector3Scale(velocity_f[i][a][b], dT);
+                    }
+                }
+            }
         }
 };

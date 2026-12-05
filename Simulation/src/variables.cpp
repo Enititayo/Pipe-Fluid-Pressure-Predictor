@@ -13,3 +13,4 @@ export float gravity = 9.81;
 export int x = 128;
 export int y = 64;
 export int z = 64;
+export int dx;
