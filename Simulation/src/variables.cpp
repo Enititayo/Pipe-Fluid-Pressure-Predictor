@@ -8,9 +8,13 @@ export module variables;
 //Use namespace std for clean writing
 using namespace std;
 
-//Declare important variables
-export float gravity = 9.81;
+//Gravitational acceleration
+export float g = 9.81f;
+
+//Fixed time step
+export float dT = 1.0f / 1000.0f;
+
+//Dimensions for container of pipe
 export int x = 128;
 export int y = 64;
 export int z = 64;
-export int dx;
