@@ -33,6 +33,10 @@ export class Pipe {
             width = length / 2;
             height = length / 2;
             dx = length / x;
+            pressure = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
+            is_wall = vector <vector<vector<bool>>>(x, vector<vector<bool>> (y, vector<bool> (z, false)));
+            alpha = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
+
         }
 
         //Draw the Pipe
@@ -57,6 +61,7 @@ export class FluidSolver {
         float bulk_modulus;
         Pipe* pipe;
         vector <vector<vector<Vector3>>> velocity;
+        vector <vector<vector<float>>> ρ_grid;
         Vector3 position;
 
         //Create constructor
@@ -66,6 +71,8 @@ export class FluidSolver {
             volume = vol;
             pipe = new Pipe (fileName, pipePos);
             bulk_modulus = b_mod;
+            velocity = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
+            ρ_grid = vector <vector<vector<float>>>(x, vector<vector<float>> (y, vector<float> (z, 0)));
         }
 
         //Draw Fluid
@@ -129,9 +136,9 @@ export class FluidSolver {
                         } else continue;
 
                         //Calculate acceleration for each direction
-                        float a_x = (-1 / ρ) * ((P_front - P_back) / pipe->dx);
-                        float a_y = (-1 / ρ) * ((P_up - P_down) / pipe->dx);
-                        float a_z = (-1 / ρ) * ((P_left - P_right) / pipe->dx);
+                        float a_x = (-1 / ρ_grid[a][b][c]) * ((P_front - P_back) / pipe->dx);
+                        float a_y = (-1 / ρ_grid[a][b][c]) * ((P_up - P_down) / pipe->dx);
+                        float a_z = (-1 / ρ_grid[a][b][c]) * ((P_left - P_right) / pipe->dx) - g;
 
                         //Create acceleration vector
                         Vector3 acceleration = {a_x, a_y, a_z};
@@ -175,7 +182,153 @@ export class FluidSolver {
 
         //Update fluid position
         void update (){
+            //Initialise change in alpha and density variables
+            vector <vector<vector<double>>> Δα = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
+            vector <vector<vector<double>>> Δρ = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
+
             //Loop through 3D List
+            for (int a = 0; a < x; a++){
+                for (int b = 0; b < y; b++){
+                    for (int c = 0; c < z; c++){
+                        //Check if there is water in the grid
+                        if (pipe->alpha[a][b][c] > 0){
+                            //Calculate distance covered in each direction
+                            float distance_X = velocity[a][b][c].x * dT;
+                            float distance_Y = velocity[a][b][c].y * dT;
+                            float distance_Z = velocity[a][b][c].z * dT;
+
+                            //Calculate volume lost in each direction
+                            float vol_X = pow(pipe->dx, 2) * distance_X;
+                            float vol_Y = pow(pipe->dx, 2) * distance_Y;
+                            float vol_Z = pow(pipe->dx, 2) * distance_Z;
+
+                            //Calculate cube maximum volume and current cube volume
+                            float cube_vol = pow(pipe->dx, 3);
+                            float curr_vol = pipe->alpha[a][b][c] * cube_vol;
+                            float total_vol = fabsf(vol_X) + fabsf(vol_Y) + fabsf(vol_Z);
+                            float vol_X_new, vol_Y_new, vol_Z_new;
+
+                            //Check if volume lost is more than volume in vube
+                            if (total_vol > curr_vol){
+                                vol_X_new = (vol_X / total_vol) * curr_vol;
+                                vol_Y_new = (vol_Y / total_vol) * curr_vol;
+                                vol_Z_new = (vol_Z / total_vol) * curr_vol;
+                            }
+
+                            //Calculate fraction of volume lost relative to volume of a filled cube
+                            float frac_grid_X = total_vol > curr_vol ? fabsf(vol_X_new) / cube_vol: fabsf(vol_X) / cube_vol;
+                            float frac_grid_Y = total_vol > curr_vol ? fabsf(vol_Y_new) / cube_vol: fabsf(vol_Y) / cube_vol;
+                            float frac_grid_Z = total_vol > curr_vol ? fabsf(vol_Z_new) / cube_vol: fabsf(vol_Z) / cube_vol;
+
+                            //Update cube volume
+                            float curr_alpha = pipe->alpha[a][b][c] - (frac_grid_X + frac_grid_Y + frac_grid_Z);
+                            float curr_mass = curr_alpha * cube_vol * ρ_grid[a][b][c];
+                            float fullNormalMass = cube_vol * ρ;
+                            if (curr_mass > fullNormalMass){
+                                Δα[a][b][c] += 1.0  - pipe->alpha[a][b][c];
+                                Δρ[a][b][c] += (curr_mass / cube_vol) - ρ_grid[a][b][c];
+                            } else {
+                                Δρ[a][b][c] += ρ - ρ_grid[a][b][c];
+                                Δα[a][b][c] += (curr_mass / (ρ * cube_vol)) - pipe->alpha[a][b][c];
+                            }
+
+                            //Handle volume loss in X direction
+                            if (vol_X > 0){
+                                //Calculate the new volume fraction in the cell being affected
+                                float new_alpha = pipe->alpha[a + 1][b][c] + (frac_grid_X * (ρ_grid[a][b][c] / ρ_grid[a + 1][b][c]));
+
+                                //Check if the cell was full or has been become full and increase water density to reflect congestion
+                                if (new_alpha > 1.0){
+                                    float mass_X = new_alpha * cube_vol * ρ_grid[a + 1][b][c];
+
+                                    Δρ[a + 1][b][c] += (mass_X / cube_vol) - ρ_grid[a + 1][b][c];
+
+                                    Δα[a + 1][b][c] += 1.0 - pipe->alpha[a + 1][b][c];
+                                } else Δα[a + 1][b][c] += new_alpha - pipe->alpha[a + 1][b][c];
+                            } else if (vol_X == 0) {...} else {
+                                //Calculate the new volume fraction in the cell being affected
+                                float new_alpha = pipe->alpha[a - 1][b][c] + (frac_grid_X * (ρ_grid[a][b][c] / ρ_grid[a - 1][b][c]));
+
+                                //Check if the cell was full or has been become full and increase water density to reflect congestion
+                                if (new_alpha > 1.0){
+                                    float mass_X = new_alpha * cube_vol * ρ_grid[a - 1][b][c];
+
+                                    Δρ[a - 1][b][c] += (mass_X / cube_vol) - ρ_grid[a - 1][b][c];
+
+                                    Δα[a - 1][b][c] +=  1.0 - pipe->alpha[a - 1][b][c];
+                                } else Δα[a - 1][b][c] += new_alpha - pipe->alpha[a - 1][b][c];
+                            }
+
+                            //Handle volume loss in Y direction
+                            if (vol_Y > 0){
+                                //Calculate the new volume fraction in the cell being affected
+                                float new_alpha = pipe->alpha[a][b + 1][c] + (frac_grid_Y * (ρ_grid[a][b][c] / ρ_grid[a][b + 1][c]));
+
+                                //Check if the cell was full or has been become full and increase water density to reflect congestion
+                                if (new_alpha > 1.0){
+                                    float mass_Y = new_alpha * cube_vol * ρ_grid[a][b + 1][c];
+
+                                    Δρ[a][b + 1][c] += (mass_Y / cube_vol) - ρ_grid[a][b + 1][c];
+
+                                    Δα[a][b + 1][c] +=  1.0 - pipe->alpha[a][b + 1][c];
+                                } else Δα[a][b + 1][c] += new_alpha - pipe->alpha[a][b + 1][c];
+                            } else if (vol_Y == 0) {...} else {
+                                //Calculate the new volume fraction in the cell being affected
+                                float new_alpha = pipe->alpha[a][b - 1][c] + (frac_grid_Y * (ρ_grid[a][b][c] / ρ_grid[a][b - 1][c]));
+
+                                //Check if the cell was full or has been become full and increase water density to reflect congestion
+                                if (new_alpha > 1.0){
+                                    float mass_Y = new_alpha * cube_vol * ρ_grid[a][b - 1][c];
+
+                                    Δρ[a][b - 1][c] += (mass_Y / cube_vol) - ρ_grid[a][b - 1][c];
+
+                                    Δα[a][b - 1][c] +=  1.0 - pipe->alpha[a][b - 1][c];
+                                } else Δα[a][b - 1][c] += new_alpha - pipe->alpha[a][b - 1][c];
+                            }
+
+                            //Handle volume loss in Z direction
+                            if (vol_Z > 0){
+                                //Calculate the new volume fraction in the cell being affected
+                                float new_alpha = pipe->alpha[a][b][c + 1] + (frac_grid_Z * (ρ_grid[a][b][c] / ρ_grid[a][b][c + 1]));
+
+                                //Check if the cell was full or has been become full and increase water density to reflect congestion
+                                if (new_alpha > 1.0){
+                                    float mass_Z = new_alpha * cube_vol * ρ_grid[a][b][c + 1];
+
+                                    Δρ[a][b][c + 1] += (mass_Z / cube_vol) - ρ_grid[a][b][c + 1];
+
+                                    Δα[a][b][c + 1] +=  1.0 - pipe->alpha[a][b][c + 1];
+                                } else Δα[a][b][c + 1] += new_alpha - pipe->alpha[a][b][c + 1];
+                            } else if (vol_Z == 0) {...} else {
+                                //Calculate the new volume fraction in the cell being affected
+                                float new_alpha = pipe->alpha[a][b][c - 1] + (frac_grid_Z * (ρ_grid[a][b][c] / ρ_grid[a][b][c - 1]));
+
+                                //Check if the cell was full or has been become full and increase water density to reflect congestion
+                                if (new_alpha > 1.0){
+                                    float mass_Z = new_alpha * cube_vol * ρ_grid[a][b][c - 1];
+
+                                    Δρ[a][b][c - 1] += (mass_Z / cube_vol) - ρ_grid[a][b][c - 1];
+
+                                    Δα[a][b][c - 1] += 1.0 - pipe->alpha[a][b][c - 1];;
+                                } else Δα[a][b][c - 1] += new_alpha - pipe->alpha[a][b][c - 1];
+                            }
+                        }
+                    }
+                }
+            }
+
+            //Loop through 3D List to update
+            for (int d = 0; d < x; d++){
+                for (int e = 0; e < y; e++){
+                    for (int f = 0; f < z; f++){
+                        //Update density
+                        ρ_grid[d][e][f] += Δρ[d][e][f];
+
+                        //Update water percentage per grid
+                        pipe->alpha[d][e][f] += Δα[d][e][f];
+                    }
+                }
+            }
         }
 
         //Create deconstructor
