@@ -63,6 +63,7 @@ export class FluidSolver {
         Pipe* pipe;
         vector <vector<vector<Vector3>>> velocity;
         vector <vector<vector<float>>> ρ_grid;
+        vector <vector<vector<Vector3>>> acceleration;
         Vector3 position;
 
         //Create constructor
@@ -74,6 +75,7 @@ export class FluidSolver {
             bulk_modulus = b_mod;
             velocity = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             ρ_grid = vector <vector<vector<float>>>(x, vector<vector<float>> (y, vector<float> (z, 0)));
+            acceleration = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
         }
 
         //Draw Fluid
@@ -118,9 +120,6 @@ export class FluidSolver {
 
         //Update fluid speed
         void fluid_speed (){
-            //Initialise acceleration variable
-            vector <vector<vector<Vector3>>> acceleration = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
-
             //Loop through the 3D List
             for (int a = 0; a < x; a++){
                 for (int b = 0; b < y; b++){
@@ -131,12 +130,12 @@ export class FluidSolver {
 
                         //Calculate surrounding pressures
                         if (!pipe->is_wall[a][b][c]){
-                            P_back = pipe->pressure[a - 1][b][c] || !pipe->is_wall[a - 1][b][c] ? pipe->pressure[a - 1][b][c] : P_grid;
-                            P_front = pipe->pressure[a + 1][b][c] || !pipe->is_wall[a + 1][b][c] ? pipe->pressure[a + 1][b][c] : P_grid;
-                            P_down = pipe->pressure[a][b - 1][c] || !pipe->is_wall[a][b - 1][c] ? pipe->pressure[a][b - 1][c] : P_grid;
-                            P_up = pipe->pressure[a][b + 1][c] || !pipe->is_wall[a][b + 1][c] ? pipe->pressure[a][b + 1][c] : P_grid;
-                            P_left = pipe->pressure[a][b][c - 1]  || !pipe->is_wall[a][b][c - 1] ? pipe->pressure[a][b][c - 1] : P_grid;
-                            P_right = pipe->pressure[a][b][c + 1] || !pipe->is_wall[a][b][c + 1] ? pipe->pressure[a][b][c + 1] : P_grid;
+                            P_back = a != 0 ? !pipe->is_wall[a - 1][b][c] ? pipe->pressure[a - 1][b][c] : P_grid : P_grid;
+                            P_front = a != x - 1 ? !pipe->is_wall[a + 1][b][c] ? pipe->pressure[a + 1][b][c] : P_grid : P_grid;
+                            P_down = b != 0 ? !pipe->is_wall[a][b - 1][c] ? pipe->pressure[a][b - 1][c] : P_grid : P_grid;
+                            P_up = b != y - 1 ? !pipe->is_wall[a][b + 1][c] ? pipe->pressure[a][b + 1][c] : P_grid : P_grid;
+                            P_left = c != 0  ? !pipe->is_wall[a][b][c - 1] ? pipe->pressure[a][b][c - 1] : P_grid : P_grid;
+                            P_right = c != z - 1 ? !pipe->is_wall[a][b][c + 1] ? pipe->pressure[a][b][c + 1] : P_grid : P_grid;
                         } else {
                             //Set velocity at wall to zero
                             velocity[a][b][c] = {0, 0, 0};
@@ -144,12 +143,20 @@ export class FluidSolver {
                         };
 
                         //Calculate acceleration for each direction
-                        float a_x = (-1 / ρ_grid[a][b][c]) * ((P_front - P_back) / pipe->dx);
-                        float a_y = (-1 / ρ_grid[a][b][c]) * ((P_up - P_down) / pipe->dx);
-                        float a_z = (-1 / ρ_grid[a][b][c]) * ((P_right - P_left) / pipe->dx) - g;
+                        float a_x = (-1 / ρ_grid[a][b][c]) * ((P_front - P_back) / (2 * pipe->dx));
+                        float a_y = (-1 / ρ_grid[a][b][c]) * ((P_up - P_down) / (2 * pipe->dx));
+                        float a_z = (-1 / ρ_grid[a][b][c]) * ((P_right - P_left) / (2 * pipe->dx)) - g;
+
+                        //Compute velocity of surrounding grids
+                        Vector3 V_back = a != 0 ? !pipe->is_wall[a - 1][b][c] ? velocity[a - 1][b][c] : Vector3 {0, 0, 0} : Vector3 {0, 0, 0};
+                        Vector3 V_front = a != x - 1 ? !pipe->is_wall[a + 1][b][c] ? velocity[a + 1][b][c] : Vector3 {0, 0, 0} : Vector3 {0, 0, 0};
+                        Vector3 V_down = b != 0 ? !pipe->is_wall[a][b - 1][c] ? velocity[a][b - 1][c] : Vector3 {0, 0, 0} : Vector3 {0, 0, 0};
+                        Vector3 V_up = b != y - 1 ? !pipe->is_wall[a][b + 1][c] ? velocity[a][b + 1][c] : Vector3 {0, 0, 0} : Vector3 {0, 0, 0};
+                        Vector3 V_left = c != 0  ? !pipe->is_wall[a][b][c - 1] ? velocity[a][b][c - 1] : Vector3 {0, 0, 0} : Vector3 {0, 0, 0};
+                        Vector3 V_right = c != z - 1 ? !pipe->is_wall[a][b][c + 1] ? velocity[a][b][c + 1] : Vector3 {0, 0, 0} : Vector3 {0, 0, 0}; 
 
                         //Apply viscosity
-                        Vector3 nudge = ((velocity[a + 1][b][c] + velocity[a - 1][b][c] + velocity[a][b + 1][c] + velocity[a][b - 1][c] + velocity[a][b][c + 1] + velocity[a][b][c - 1]) - Vector3Scale(velocity[a][b][c], 6)) / (2 * pipe->dx);
+                        Vector3 nudge = ((V_front + V_back + V_up + V_down + V_right + V_left) - Vector3Scale(velocity[a][b][c], 6)) / pow(pipe->dx, 2);
                         float v = μ / ρ_grid[a][b][c];
                         Vector3 fluidFriction = v * nudge;
 
@@ -164,7 +171,18 @@ export class FluidSolver {
                 for (int e = 0; e < y; e++){
                     for (int f = 0; f < z; f++){
                         //Update velocity
-                        velocity[d][e][f] += acceleration[d][e][f];
+                        velocity[d][e][f] += Vector3Scale(acceleration[d][e][f], dT);
+
+                        //Declare velocity reference of current grid
+                        Vector3& v = velocity[d][e][f];
+
+                        //Ensure non penetration
+                        if (d != x - 1 && pipe->is_wall[d + 1][e][f] && v.x > 0) v.x = 0;
+                        if (d != 0     && pipe->is_wall[d - 1][e][f] && v.x < 0) v.x = 0;
+                        if (e != y - 1 && pipe->is_wall[d][e + 1][f] && v.y > 0) v.y = 0;
+                        if (e != 0     && pipe->is_wall[d][e - 1][f] && v.y < 0) v.y = 0;
+                        if (f != z - 1 && pipe->is_wall[d][e][f + 1] && v.z > 0) v.z = 0;
+                        if (f != 0     && pipe->is_wall[d][e][f - 1] && v.z < 0) v.z = 0;
                     }
                 }
             }
@@ -177,12 +195,12 @@ export class FluidSolver {
                 for (int b = 0; b < y; b++){
                     for (int c = 0; c < z; c++){
                         //Declare surrounding velocities
-                        float U_in = a != 0 || !pipe->is_wall[a - 1][b][c] ? velocity[a - 1][b][c].x : 0;
-                        float U_out = a != x - 1 || !pipe->is_wall[a + 1][b][c] ? velocity[a + 1][b][c].x : 0;
-                        float V_in = b != 0 || !pipe->is_wall[a][b - 1][c] ? velocity[a][b - 1][c].y : 0;
-                        float V_out = b != y - 1 || !pipe->is_wall[a][b + 1][c] ? velocity[a][b + 1][c].y : 0;
-                        float W_in = c != 0 || !pipe->is_wall[a][b][c - 1] ? velocity[a][b][c - 1].z : 0;
-                        float W_out = c != z - 1 || !pipe->is_wall[a][b][c + 1] ? velocity[a][b][c + 1].z : 0;
+                        float U_in = a != 0 ? !pipe->is_wall[a - 1][b][c] ? velocity[a - 1][b][c].x : 0 : 0;
+                        float U_out = a != x - 1 ? !pipe->is_wall[a + 1][b][c] ? velocity[a + 1][b][c].x : 0 : 0;
+                        float V_in = b != 0 ? !pipe->is_wall[a][b - 1][c] ? velocity[a][b - 1][c].y : 0 : 0;
+                        float V_out = b != y - 1 ? !pipe->is_wall[a][b + 1][c] ? velocity[a][b + 1][c].y : 0 : 0;
+                        float W_in = c != 0 ? !pipe->is_wall[a][b][c - 1] ? velocity[a][b][c - 1].z : 0 : 0;
+                        float W_out = c != z - 1 ? !pipe->is_wall[a][b][c + 1] ? velocity[a][b][c + 1].z : 0 : 0;
 
                         //Calculate change in mass
                         float Δm = pow(pipe->dx, 2) * dT * ((U_in - U_out) + (V_in - V_out) + (W_in - W_out));
