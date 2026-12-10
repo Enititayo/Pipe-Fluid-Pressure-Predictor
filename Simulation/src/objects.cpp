@@ -30,13 +30,14 @@ export class Pipe {
             //Initialise important variables
             pipeModel = LoadModel(fileName);
             position = pos;
+            pressure = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
+            is_wall = vector <vector<vector<bool>>>(x, vector<vector<bool>> (y, vector<bool> (z, true)));
+            alpha = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
+            BoundingBox bb = GetModelBoundingBox(pipeModel);
+            length = bb.max.x - bb.min.y;
             width = length / 2;
             height = length / 2;
             dx = length / x;
-            pressure = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
-            is_wall = vector <vector<vector<bool>>>(x, vector<vector<bool>> (y, vector<bool> (z, false)));
-            alpha = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
-
         }
 
         //Draw the Pipe
@@ -64,6 +65,8 @@ export class FluidSolver {
         vector <vector<vector<Vector3>>> velocity;
         vector <vector<vector<float>>> ρ_grid;
         vector <vector<vector<Vector3>>> acceleration;
+        vector <vector<vector<double>>> Δα;
+        vector <vector<vector<double>>> Δρ;
         Vector3 position;
 
         //Create constructor
@@ -76,6 +79,8 @@ export class FluidSolver {
             velocity = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             ρ_grid = vector <vector<vector<float>>>(x, vector<vector<float>> (y, vector<float> (z, 0)));
             acceleration = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
+            Δα = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
+            Δρ = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
         }
 
         //Draw Fluid
@@ -114,8 +119,31 @@ export class FluidSolver {
                 float frac_full = remainder / cube_vol;
             }
 
-            //Fill up cubes at the entrance
+            //Fill up the open cells
+            int placed = 0;
+            for (int a = 0; a < x; a++){
+                for (int b = 0; b < y; b++){
+                    for (int c = 0; c < z; c++){
+                        //Skip the pipe walls
+                        if (pipe->is_wall[a][b][c]) continue;
 
+                        if (placed < cubes_no){
+                            pipe->alpha[a][b][c] = 1.0;
+                            placed++;
+                        } else if (placed == cubes_no && frac_full > 0){
+                            //The one partly filled cube
+                            pipe->alpha[a][b][c] = frac_full;
+                            placed++;
+                        } else {
+                            //Exit once volume has being filled up
+                            return;
+                        }
+                    }
+                }
+            }
+
+            //Warning output for overly large volume
+            cout << "Warning: the pipe is too small for this volume of fluid\n";
         }
 
         //Update fluid speed
@@ -144,8 +172,8 @@ export class FluidSolver {
 
                         //Calculate acceleration for each direction
                         float a_x = (-1 / ρ_grid[a][b][c]) * ((P_front - P_back) / (2 * pipe->dx));
-                        float a_y = (-1 / ρ_grid[a][b][c]) * ((P_up - P_down) / (2 * pipe->dx));
-                        float a_z = (-1 / ρ_grid[a][b][c]) * ((P_right - P_left) / (2 * pipe->dx)) - g;
+                        float a_y = (-1 / ρ_grid[a][b][c]) * ((P_up - P_down) / (2 * pipe->dx)) - g;
+                        float a_z = (-1 / ρ_grid[a][b][c]) * ((P_right - P_left) / (2 * pipe->dx));
 
                         //Compute velocity of surrounding grids
                         Vector3 V_back = a != 0 ? !pipe->is_wall[a - 1][b][c] ? velocity[a - 1][b][c] : Vector3 {0, 0, 0} : Vector3 {0, 0, 0};
@@ -220,10 +248,16 @@ export class FluidSolver {
 
         //Update fluid position
         void update (){
-            //Initialise change in alpha and density variables
-            vector <vector<vector<double>>> Δα = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
-            vector <vector<vector<double>>> Δρ = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
+            //Zero out change in alpha
+            for (auto& plane : Δα)
+                for (auto& row : plane)
+                    fill(row.begin(), row.end(), 0.0);
 
+            //Zero out change in density
+            for (auto& plane: Δρ)
+                for (auto& row: plane)
+                    fill(row.begin(), row.end(), 0.0);
+            
             //Loop through 3D List
             for (int a = 0; a < x; a++){
                 for (int b = 0; b < y; b++){
