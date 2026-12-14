@@ -16,6 +16,7 @@ using namespace std;
 export class Pipe {
     public:
         Model pipeModel;
+        Vector3 origin;
         Vector3 position;
         double length;
         double width;
@@ -24,20 +25,47 @@ export class Pipe {
         vector <vector<vector<double>>> pressure;
         vector <vector<vector<bool>>> is_wall;
         vector <vector<vector<double>>> alpha;
+        vector <vector<vector<Vector3>>> cell_pos;
 
         //Create Constructor
-        Pipe (char* fileName, Vector3 pos){
+        Pipe (char* fileName, Vector3 p_origin){
             //Initialise important variables
             pipeModel = LoadModel(fileName);
-            position = pos;
+            origin = p_origin;
             pressure = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
             is_wall = vector <vector<vector<bool>>>(x, vector<vector<bool>> (y, vector<bool> (z, true)));
             alpha = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
+            cell_pos = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             BoundingBox bb = GetModelBoundingBox(pipeModel);
-            length = bb.max.x - bb.min.y;
+            length = bb.max.x - bb.min.x;
             width = length / 2;
             height = length / 2;
             dx = length / x;
+
+            //Set Model position to line up with the origin
+            position = {
+                (float) origin.x - bb.min.x,
+                (float) (origin.y + height / 2) - ((bb.min.y + bb.max.y) / 2),
+                (float) (origin.z + width / 2) - ((bb.min.z + bb.max.z) / 2)
+            }
+
+            //Initialise cell position for each cell
+            for (int a = 0; a < x; a++){
+                for (int b = 0; b < y; < b++){
+                    for (int c = 0;  c < z; c++){
+                        //Initiate position vector
+                        Vector3 pos;
+
+                        //Compute x, y, and z coordinates
+                        pos.x = origin.x + (a + 0.5) * dx;
+                        pos.y = origin.y + (b + 0.5) * dx;
+                        pos.z = origin.z + (c + 0.5) * dx;
+
+                        //Append each position to cell_pos
+                        cell_pos[a][b][c] = pos;
+                    }
+                }
+            }
         }
 
         //Draw the Pipe
@@ -92,7 +120,7 @@ export class FluidSolver {
                         //Check if water is in pipe
                         if (pipe->alpha[i][a][b] > 0){
                             //Draw Each Grid
-                            DrawCube(position, pipe->dx, pipe->dx * pipe->alpha[i][a][b], pipe->dx, SKYBLUE);
+                            DrawCube(pipe->cell_pos[a][b][c], pipe->dx, pipe->dx * pipe->alpha[i][a][b], pipe->dx, SKYBLUE);
                         }
                     }
                 }
