@@ -47,11 +47,11 @@ export class Pipe {
                 (float) origin.x - bb.min.x,
                 (float) (origin.y + height / 2) - ((bb.min.y + bb.max.y) / 2),
                 (float) (origin.z + width / 2) - ((bb.min.z + bb.max.z) / 2)
-            }
+            };
 
             //Initialise cell position for each cell
             for (int a = 0; a < x; a++){
-                for (int b = 0; b < y; < b++){
+                for (int b = 0; b < y; b++){
                     for (int c = 0;  c < z; c++){
                         //Initiate position vector
                         Vector3 pos;
@@ -120,7 +120,7 @@ export class FluidSolver {
                         //Check if water is in pipe
                         if (pipe->alpha[i][a][b] > 0){
                             //Draw Each Grid
-                            DrawCube(pipe->cell_pos[a][b][c], pipe->dx, pipe->dx * pipe->alpha[i][a][b], pipe->dx, SKYBLUE);
+                            DrawCube(pipe->cell_pos[i][a][b], pipe->dx, pipe->dx * pipe->alpha[i][a][b], pipe->dx, SKYBLUE);
                         }
                     }
                 }
