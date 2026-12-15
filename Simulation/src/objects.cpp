@@ -68,6 +68,62 @@ export class Pipe {
             }
         }
 
+        //Properly populate is_wall vector
+        void set_wall (){
+            //Create matrix for in-world pipe position
+            Matrix transform = MatrixTranslate(position.x, position.y, position.z);
+
+            //Loop through 3D List
+            for (int a = 0; a < x; a++){
+                for (int b = 0; b < y; b++){
+                    for (int c = 0; c < z; c++){
+                        //Get cell position
+                        Vector3 p = cell_pos[a][b][c];
+
+                        //Check if the cell is surrounded on all 6 sides
+                        bool hitUp = GetRayCollisionMesh({p, {0, 1, 0}}, pipeModel.meshes[0], transform).hit;
+                        bool hitDown = GetRayCollisionMesh({p, {0, -1, 0}}, pipeModel.meshes[0], transform).hit;
+                        bool hitFwd = GetRayCollisionMesh({p, {1, 0, 0}}, pipeModel.meshes[0], transform).hit;
+                        bool hitBack = GetRayCollisionMesh({p, {-1, 0, 0}}, pipeModel.meshes[0], transform).hit;
+                        bool hitRight = GetRayCollisionMesh({p, {0, 0, 1}}, pipeModel.meshes[0], transform).hit;
+                        bool hitLeft = GetRayCollisionMesh({p, {0, 0, -1}}, pipeModel.meshes[0], transform).hit;
+
+                        //Check if it is surrounded
+                        bool surrounded = hitUp && hitDown && hitFwd && hitBack && hitRight && hitLeft;
+
+                        //Automatically a wall if not surrounded
+                        if (!surrounded){
+                            is_wall[a][b][c] = true;
+                            continue;
+                        }
+
+                        //In the edge case scenario of a wall grid surrounded by wall grids
+                        int hits = 0;
+                        Vector3 rayOrigin = p;
+                        Vector3 dir = {0.001f, 1.0f, 0.001f};
+
+                        //Loop to count number of hits
+                        while (true){
+                            //Hit object
+                            RayCollision hit = GetRayCollisionMesh({rayOrigin, dir}, pipeModel.meshes[0], transform);
+
+                            //End while loop if no hit is recorded
+                            if (!hit.hit) break;
+
+                            //Update hit if there is a hit
+                            hits++;
+
+                            //Step position infinitesimally
+                            rayOrigin = Vector3Add(hit.point, Vector3Scale(dir, 0.0001f));
+                        }
+
+                        //Update is_wall as appropriate
+                        is_wall[a][b][c] = (hits % 2 == 1);
+                    }
+                }
+            }
+        }
+
         //Draw the Pipe
         void draw (){
             DrawModel(pipeModel, position, 1.0, RAYWHITE);
@@ -87,7 +143,6 @@ export class FluidSolver {
         float μ;
         float volume;
         float dT;
-        float ΔP;
         float bulk_modulus;
         Pipe* pipe;
         vector <vector<vector<Vector3>>> velocity;
@@ -98,17 +153,19 @@ export class FluidSolver {
         Vector3 position;
 
         //Create constructor
-        FluidSolver (float rho, float vol,float b_mod, char* fileName, Vector3 pipePos){
+        FluidSolver (float rho, float vol,float b_mod, char* fileName, Vector3 pipePos, float viscosity){
             //Initialise important variables
             ρ = rho;
             volume = vol;
             pipe = new Pipe (fileName, pipePos);
             bulk_modulus = b_mod;
+            μ = viscosity;
             velocity = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             ρ_grid = vector <vector<vector<float>>>(x, vector<vector<float>> (y, vector<float> (z, 0)));
             acceleration = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             Δα = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
             Δρ = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
+            dT = 0.0001f;
         }
 
         //Draw Fluid
@@ -144,7 +201,7 @@ export class FluidSolver {
                 float remainder = volume - (cubes_no * cube_vol);
 
                 //Calculate  percentage remainder translates to in a grid cube
-                float frac_full = remainder / cube_vol;
+                frac_full = remainder / cube_vol;
             }
 
             //Fill up the open cells
@@ -185,7 +242,7 @@ export class FluidSolver {
                         float P_back, P_front, P_down, P_up, P_left, P_right;
 
                         //Calculate surrounding pressures
-                        if (!pipe->is_wall[a][b][c]){
+                        if (!pipe->is_wall[a][b][c] || pipe->alpha[a][b][c] <= 0){
                             P_back = a != 0 ? !pipe->is_wall[a - 1][b][c] ? pipe->pressure[a - 1][b][c] : P_grid : P_grid;
                             P_front = a != x - 1 ? !pipe->is_wall[a + 1][b][c] ? pipe->pressure[a + 1][b][c] : P_grid : P_grid;
                             P_down = b != 0 ? !pipe->is_wall[a][b - 1][c] ? pipe->pressure[a][b - 1][c] : P_grid : P_grid;
@@ -258,11 +315,8 @@ export class FluidSolver {
                         float W_in = c != 0 ? !pipe->is_wall[a][b][c - 1] ? velocity[a][b][c - 1].z : 0 : 0;
                         float W_out = c != z - 1 ? !pipe->is_wall[a][b][c + 1] ? velocity[a][b][c + 1].z : 0 : 0;
 
-                        //Calculate change in mass
-                        float Δm = pow(pipe->dx, 2) * dT * ((U_in - U_out) + (V_in - V_out) + (W_in - W_out));
-
                         //Calculate change in volume
-                        float ΔV = pipe->alpha[a][b][c] > 0 ? ρ * Δm : 0;
+                        float ΔV = pow(pipe->dx, 2) * dT * ((U_in - U_out) + (V_in - V_out) + (W_in - W_out));
 
                         //Calculate cube volume
                         float V = pow(pipe->dx, 3);
@@ -337,6 +391,9 @@ export class FluidSolver {
 
                             //Handle volume loss in X direction
                             if (vol_X > 0){
+                                //If cell is empty, set density to default
+                                if (ρ_grid[a + 1][b][c] == 0 && Δρ[a + 1][b][c] == 0) ρ_grid[a + 1][b][c] = ρ;
+
                                 //Calculate the new volume fraction in the cell being affected and current density
                                 float ρ_curr = ρ_grid[a + 1][b][c] + Δρ[a + 1][b][c];
                                 float new_alpha = pipe->alpha[a + 1][b][c] + Δα[a + 1][b][c] + (frac_grid_X * (ρ_act / ρ_curr));
@@ -350,6 +407,9 @@ export class FluidSolver {
                                     Δα[a + 1][b][c] += 1.0 - (pipe->alpha[a + 1][b][c] + Δα[a + 1][b][c]);
                                 } else Δα[a + 1][b][c] += new_alpha - (pipe->alpha[a + 1][b][c] + Δα[a + 1][b][c]);
                             } else if (vol_X == 0) {} else {
+                                //If cell is empty, set density to default
+                                if (ρ_grid[a - 1][b][c] == 0 && Δρ[a - 1][b][c] == 0) ρ_grid[a + 1][b][c] = ρ;
+
                                 //Calculate the new volume fraction in the cell being affected and current density
                                 float ρ_curr = ρ_grid[a - 1][b][c] + Δρ[a - 1][b][c];
                                 float new_alpha = pipe->alpha[a - 1][b][c] + (frac_grid_X * (ρ_act / ρ_curr)) + Δα[a - 1][b][c];
@@ -366,6 +426,9 @@ export class FluidSolver {
 
                             //Handle volume loss in Y direction
                             if (vol_Y > 0){
+                                //If cell is empty, set density to default
+                                if (ρ_grid[a][b + 1][c] == 0 && Δρ[a][b + 1][c] == 0) ρ_grid[a][b + 1][c] = ρ;
+
                                 //Calculate the new volume fraction in the cell being affected and current density
                                 float ρ_curr = ρ_grid[a][b + 1][c] + Δρ[a][b + 1][c];
                                 float new_alpha = pipe->alpha[a][b + 1][c] + (frac_grid_Y * (ρ_act / ρ_curr)) + Δα[a][b + 1][c];
@@ -379,6 +442,9 @@ export class FluidSolver {
                                     Δα[a][b + 1][c] +=  1.0 - (pipe->alpha[a][b + 1][c] + Δα[a][b + 1][c]);
                                 } else Δα[a][b + 1][c] += new_alpha - (pipe->alpha[a][b + 1][c] + Δα[a][b + 1][c]);
                             } else if (vol_Y == 0) {} else {
+                                //If cell is empty, set density to default
+                                if (ρ_grid[a][b - 1][c] == 0 && Δρ[a][b - 1][c]) ρ_grid[a][b - 1][c] = ρ;
+
                                 //Calculate the new volume fraction in the cell being affected and current density
                                 float ρ_curr = ρ_grid[a][b - 1][c] + Δρ[a][b - 1][c];
                                 float new_alpha = pipe->alpha[a][b - 1][c] + (frac_grid_Y * (ρ_act / ρ_curr)) + Δα[a][b - 1][c];
@@ -395,6 +461,8 @@ export class FluidSolver {
 
                             //Handle volume loss in Z direction
                             if (vol_Z > 0){
+                                //If cell is empty, set density to default
+                                if (ρ_grid[a][b][c + 1] == 0 && Δρ[a][b][c + 1]) ρ_grid[a][b][c + 1] = ρ;
                                 //Calculate the new volume fraction in the cell being affected and current density
                                 float ρ_curr = ρ_grid[a][b][c + 1] + Δρ[a][b][c + 1];
                                 float new_alpha = pipe->alpha[a][b][c + 1] + (frac_grid_Z * (ρ_act / ρ_curr)) + Δα[a][b][c + 1];
@@ -408,6 +476,9 @@ export class FluidSolver {
                                     Δα[a][b][c + 1] +=  1.0 - (pipe->alpha[a][b][c + 1] + Δα[a][b][c + 1]);
                                 } else Δα[a][b][c + 1] += new_alpha - (pipe->alpha[a][b][c + 1] + Δα[a][b][c + 1]);
                             } else if (vol_Z == 0) {} else {
+                                 //If cell is empty, set density to default
+                                if (ρ_grid[a][b][c - 1] == 0 && Δρ[a][b][c - 1]) ρ_grid[a][b][c - 1] = ρ;
+
                                 //Calculate the new volume fraction in the cell being affected and current density
                                 float ρ_curr = ρ_grid[a][b][c - 1] + Δρ[a][b][c - 1];
                                 float new_alpha = pipe->alpha[a][b][c - 1] + (frac_grid_Z * (ρ_act / ρ_curr)) + Δα[a][b][c - 1];
