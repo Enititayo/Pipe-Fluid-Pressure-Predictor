@@ -5,6 +5,9 @@ module;
 #include <cmath>
 #include <raylib.h>
 #include <raymath.h>
+#include <fstream>
+#include <cstdint>
+#include <memory>
 import variables;
 
 export module objects;
@@ -124,6 +127,40 @@ export class Pipe {
             }
         }
 
+        //Write is_wall grid into binary file
+        bool save_wall (const string& filePath){
+            //Create file object
+            ofstream file(filePath, ios::binary);
+
+            if (file.is_open()){
+                //Write dimensions header
+                vector<int> dims {x, y, z};
+                file.write(reinterpret_cast<const char*> (dims.data()), dims.size() * sizeof(int));
+
+                //Create buffer to store actual data
+                vector<uint8_t> buffer;
+                buffer.reserve(x * y * z);
+
+                //Loop through 3D List and fill up buffer
+                for (int a = 0; a < x; a++){
+                    for (int b = 0; b < y; b++){
+                        for (int c = 0; c < z; c++){
+                            buffer.push_back(is_wall[a][b][c] ? 1 : 0);
+                        }
+                    }
+                }
+
+                //Write buffer into file
+                file.write(reinterpret_cast<const char*>(buffer.data()), buffer.size());
+
+                //File saved successfully or not
+                return file.good();
+            }
+
+            //Return false if file doesnt open
+            return false;
+        }
+
         //Draw the Pipe
         void draw (){
             DrawModel(pipeModel, position, 1.0, RAYWHITE);
@@ -143,8 +180,9 @@ export class FluidSolver {
         float μ;
         float volume;
         float dT;
+        float ΔP;
         float bulk_modulus;
-        Pipe* pipe;
+        unique_ptr<Pipe> pipe;
         vector <vector<vector<Vector3>>> velocity;
         vector <vector<vector<float>>> ρ_grid;
         vector <vector<vector<Vector3>>> acceleration;
@@ -157,7 +195,7 @@ export class FluidSolver {
             //Initialise important variables
             ρ = rho;
             volume = vol;
-            pipe = new Pipe (fileName, pipePos);
+            pipe = make_unique<Pipe>(fileName, pipePos);
             bulk_modulus = b_mod;
             μ = viscosity;
             velocity = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
@@ -545,11 +583,5 @@ export class FluidSolver {
                     }
                 }
             }
-        }
-
-        //Create deconstructor
-        ~FluidSolver(){
-            //Delete pipe pointer
-            delete pipe;
         }
 };
