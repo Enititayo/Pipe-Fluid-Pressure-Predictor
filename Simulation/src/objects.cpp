@@ -179,9 +179,9 @@ export class FluidSolver {
         float ρ;
         float μ;
         float volume;
-        float dT;
         float ΔP;
         float bulk_modulus;
+        Color fluidColor;
         unique_ptr<Pipe> pipe;
         vector <vector<vector<Vector3>>> velocity;
         vector <vector<vector<float>>> ρ_grid;
@@ -191,19 +191,19 @@ export class FluidSolver {
         Vector3 position;
 
         //Create constructor
-        FluidSolver (float rho, float vol,float b_mod, char* fileName, Vector3 pipePos, float viscosity){
+        FluidSolver (float rho, float vol,float b_mod, char* fileName, Vector3 pipePos, float viscosity, Color fColor){
             //Initialise important variables
             ρ = rho;
             volume = vol;
             pipe = make_unique<Pipe>(fileName, pipePos);
             bulk_modulus = b_mod;
             μ = viscosity;
+            fluidColor = fColor;
             velocity = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             ρ_grid = vector <vector<vector<float>>>(x, vector<vector<float>> (y, vector<float> (z, 0)));
             acceleration = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             Δα = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
             Δρ = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
-            dT = 0.0001f;
         }
 
         //Draw Fluid
@@ -215,7 +215,7 @@ export class FluidSolver {
                         //Check if water is in pipe
                         if (pipe->alpha[i][a][b] > 0){
                             //Draw Each Grid
-                            DrawCube(pipe->cell_pos[i][a][b], pipe->dx, pipe->dx * pipe->alpha[i][a][b], pipe->dx, SKYBLUE);
+                            DrawCube(pipe->cell_pos[i][a][b], pipe->dx, pipe->dx * pipe->alpha[i][a][b], pipe->dx, fluidColor);
                         }
                     }
                 }

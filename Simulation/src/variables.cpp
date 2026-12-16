@@ -14,6 +14,9 @@ export float g = 9.81f;
 //Fixed time step
 export float dT = 1.0f / 1000.0f;
 
+//Frame per second
+export int FPS = 1000;
+
 //Dimensions for container of pipe
 export int x = 128;
 export int y = 64;
