@@ -86,13 +86,11 @@ export class Pipe {
                         //Check if the cell is surrounded on all 6 sides
                         bool hitUp = GetRayCollisionMesh({p, {0, 1, 0}}, pipeModel.meshes[0], transform).hit;
                         bool hitDown = GetRayCollisionMesh({p, {0, -1, 0}}, pipeModel.meshes[0], transform).hit;
-                        bool hitFwd = GetRayCollisionMesh({p, {1, 0, 0}}, pipeModel.meshes[0], transform).hit;
-                        bool hitBack = GetRayCollisionMesh({p, {-1, 0, 0}}, pipeModel.meshes[0], transform).hit;
                         bool hitRight = GetRayCollisionMesh({p, {0, 0, 1}}, pipeModel.meshes[0], transform).hit;
                         bool hitLeft = GetRayCollisionMesh({p, {0, 0, -1}}, pipeModel.meshes[0], transform).hit;
 
                         //Check if it is surrounded
-                        bool surrounded = hitUp && hitDown && hitFwd && hitBack && hitRight && hitLeft;
+                        bool surrounded = hitUp && hitDown && hitRight && hitLeft;
 
                         //Automatically a wall if not surrounded
                         if (!surrounded){
@@ -243,7 +241,7 @@ export class FluidSolver {
             //Calculate each pressure step
             for (auto& arr: ΔP){
                 //Initialise important variables
-                int x_grid_in = arr.at(0) / pipe->dx;
+                int x_grid_in = (arr.at(0) - pipe->origin.x) / pipe->dx;
                 int x_grid_out = x_grid_in + step_grids;
                 bool in_found = false;
                 bool out_found = false;
@@ -376,10 +374,12 @@ export class FluidSolver {
 
                         if (placed < cubes_no){
                             pipe->alpha[a][b][c] = 1.0;
+                            ρ_grid[a][b][c] = ρ;
                             placed++;
                         } else if (placed == cubes_no && frac_full > 0){
                             //The one partly filled cube
                             pipe->alpha[a][b][c] = frac_full;
+                            ρ_grid[a][b][c] = ρ;
                             placed++;
                         } else {
                             //Exit once volume has being filled up
@@ -407,7 +407,7 @@ export class FluidSolver {
                         float P_back, P_front, P_down, P_up, P_left, P_right;
 
                         //Calculate surrounding pressures
-                        if (!pipe->is_wall[a][b][c] || pipe->alpha[a][b][c] <= 0){
+                        if (!pipe->is_wall[a][b][c] && pipe->alpha[a][b][c] > 0){
                             P_back = a != 0 ? !pipe->is_wall[a - 1][b][c] ? pipe->pressure[a - 1][b][c] : P_grid : P_grid;
                             P_front = a != x - 1 ? !pipe->is_wall[a + 1][b][c] ? pipe->pressure[a + 1][b][c] : P_grid : P_grid;
                             P_down = b != 0 ? !pipe->is_wall[a][b - 1][c] ? pipe->pressure[a][b - 1][c] : P_grid : P_grid;
@@ -489,6 +489,23 @@ export class FluidSolver {
 
                         //Calculate pressure
                         pipe->pressure[a][b][c] += bulk_modulus * (ΔV / V);
+                    }
+                }
+            }
+
+            //Loop through 3D List
+            for (int d = 0; d < x; d++){
+                for (int e = 0; e < y; e++){
+                    for (int f = 0; f < z; f++){
+                        //Skip if grid is not pipe opening
+                        if (pipe->is_wall[d][e][f]) continue;
+
+                        //Apply inlet pressure to the rearmost x cell
+                        if (pipe->alpha[d][e][f] > 0.0f){
+                            if (d != 0){
+                                if (pipe->alpha[d - 1][e][f] == 0.0f && !pipe->is_wall[d - 1][e][f]) pipe->pressure[d][e][f] = ΔP_curr;
+                            } else pipe->pressure[d][e][f] = ΔP_curr;
+                        }
                     }
                 }
             }
@@ -585,7 +602,7 @@ export class FluidSolver {
                                     pipe->alpha[a][b][c] -= frac_grid_X;
                                 } else {
                                     //If cell is empty, set density to default
-                                    if (ρ_grid[a - 1][b][c] == 0 && Δρ[a - 1][b][c] == 0) ρ_grid[a + 1][b][c] = ρ;
+                                    if (ρ_grid[a - 1][b][c] == 0 && Δρ[a - 1][b][c] == 0) ρ_grid[a - 1][b][c] = ρ;
 
                                     //Calculate the new volume fraction in the cell being affected and current density
                                     float ρ_curr = ρ_grid[a - 1][b][c] + Δρ[a - 1][b][c];
