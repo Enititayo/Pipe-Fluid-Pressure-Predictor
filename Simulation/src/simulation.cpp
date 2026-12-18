@@ -9,7 +9,7 @@ import variables;
 using namespace std;
 
 //Create simulation function
-void run_simulation (float rho, float vol,float b_mod, char* fileName, Vector3 pipePos, float viscosity, Color color){
+void run_simulation (float rho, float vol,float b_mod, char* fileName, Vector3 pipePos, float viscosity, Color color, float speed){
     //Smoother Edges
     SetConfigFlags(FLAG_MSAA_4X_HINT);
 
@@ -42,9 +42,11 @@ void run_simulation (float rho, float vol,float b_mod, char* fileName, Vector3 p
         if (frame == 0){
             Fluid_Sys.pipe->set_wall();
             Fluid_Sys.init_fluid_pos();
+            Fluid_Sys.calculate_pressure_differential(speed);
         }
 
         //Update fluid physics
+        Fluid_Sys.update_pressure_differential();
         Fluid_Sys.fluid_pressure();
         Fluid_Sys.fluid_speed();
         Fluid_Sys.update();

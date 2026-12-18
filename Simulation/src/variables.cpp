@@ -17,6 +17,9 @@ export float dT = 1.0f / 1000.0f;
 //Frame per second
 export int FPS = 1000;
 
+//Pressure step number
+export int step = 20;
+
 //Dimensions for container of pipe
 export int x = 128;
 export int y = 64;

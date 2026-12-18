@@ -179,10 +179,11 @@ export class FluidSolver {
         float ρ;
         float μ;
         float volume;
-        float ΔP;
         float bulk_modulus;
+        float ΔP_curr;
         Color fluidColor;
         unique_ptr<Pipe> pipe;
+        vector <vector<float>> ΔP;
         vector <vector<vector<Vector3>>> velocity;
         vector <vector<vector<float>>> ρ_grid;
         vector <vector<vector<Vector3>>> acceleration;
@@ -199,11 +200,13 @@ export class FluidSolver {
             bulk_modulus = b_mod;
             μ = viscosity;
             fluidColor = fColor;
+            ΔP_curr = 0;
             velocity = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             ρ_grid = vector <vector<vector<float>>>(x, vector<vector<float>> (y, vector<float> (z, 0)));
             acceleration = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             Δα = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
             Δρ = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
+            ΔP = vector <vector<float>>(step, vector<float>(2, 0));
         }
 
         //Draw Fluid
@@ -220,6 +223,127 @@ export class FluidSolver {
                     }
                 }
             }
+        }
+
+        //Calculate Multistep transient pressure for desired speed
+        void calculate_pressure_differential (float dsrdSpeed){
+            //Divide the length by the pressure step
+            float Lstep = pipe->length / step;
+            float pos_x = pipe->origin.x;
+
+            //Populate the position in the 2D Pressure list
+            for (int i = 0; i < step; i++){
+                ΔP[i].at(0) = pos_x;
+                pos_x += Lstep;
+            }
+
+            //Calculate number of grids in a length step
+            int step_grids = Lstep / pipe->dx;
+
+            //Calculate each pressure step
+            for (auto& arr: ΔP){
+                //Initialise important variables
+                int x_grid_in = arr.at(0) / pipe->dx;
+                int x_grid_out = x_grid_in + step_grids;
+                bool in_found = false;
+                bool out_found = false;
+                float height_in = 0;
+                float height_out = 0;
+
+                //Create vector to store radius across a step
+                vector<float> radii;
+
+                //Compute altitude of inlet
+                for (int d = 0; d < y; d++){
+                    for (int e = 0 ; e < z; e++){
+                        if (!pipe->is_wall[x_grid_in][d][e]){
+                            height_in = d * pipe->dx;
+                            in_found = true;
+                            break;
+                        }
+                    }
+
+                    if (in_found) break;
+                }
+
+                //Compute altitude of outlet
+                for (int f = 0; f < y; f++){
+                    for (int g = 0 ; g < z; g++){
+                        //Ensure it doesnt go out of index
+                        if (x_grid_out >= x) x_grid_out = x - 1;
+                        
+                        if (!pipe->is_wall[x_grid_out][f][g]){
+                            height_out = f * pipe->dx;
+                            out_found = true;
+                            break;
+                        }
+                    }
+
+                    if (out_found) break;
+                }
+
+                //Loop through list to calculate radius across each slice
+                for (x_grid_in; x_grid_in < x_grid_out; x_grid_in++){
+                    //Initialise variable for counting empty grids across a slice
+                    int empty_grid_count = 0;
+
+                    //Loop throug the y and z grids
+                    for (int b = 0; b < y; b++){
+                        for (int c = 0; c < z; c++){
+                            //Update empty grids count
+                           if (!pipe->is_wall[x_grid_in][b][c]) empty_grid_count++;
+                        }
+                    }
+
+                    //Calculate radius for the particular slice and add it to radii vector
+                    float total_area = empty_grid_count * pipe->dx * pipe->dx;
+                    float R = sqrtf(total_area / PI);
+                    radii.push_back(R);
+                }
+
+                //Calculate sum of radii
+                float sum = 0;
+                for (auto num: radii) sum += num;
+
+                //Calculate mean radius and required pressure for length step
+                float R_avg = sum / radii.size();
+                float pressure = (ρ * g * (height_out - height_in)) + ((8 * μ * Lstep * dsrdSpeed) / (R_avg * R_avg));
+                arr.at(1) = pressure;
+            }
+        }
+
+        //Update pressure_differential
+        void update_pressure_differential(){
+            //Create a vector to hold the x_position of cells in water
+            vector<float> x_pos;
+
+            //Loop through the 3D List
+            for (int a = 0; a < x; a++){
+                for (int b = 0; b < y; b++){
+                    for (int c = 0; c < z; c++){
+                        if (pipe->alpha[a][b][c] > 0) x_pos.push_back(pipe->cell_pos[a][b][c].x);
+                    }
+                }
+            }
+
+            float sum = 0;
+
+            //Iterate through position list to find sum
+            for (auto p: x_pos) sum += p;
+
+            //Calculate mean x position
+            float x_mean = sum / x_pos.size();
+
+            //Set current pressure differential
+            ΔP_curr = ΔP[0][1];
+            for (int d = 0; d < (int)ΔP.size(); d++) {
+                if (x_mean >= ΔP[d][0]) {
+                    ΔP_curr = ΔP[d][1];
+                } else {
+                    break;
+                }
+            }
+
         }
 
         //Draw Fluid starting position in pipe
