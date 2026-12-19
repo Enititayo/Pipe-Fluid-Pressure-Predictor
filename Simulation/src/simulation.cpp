@@ -9,7 +9,7 @@ import variables;
 using namespace std;
 
 //Create simulation function
-void run_simulation (float rho, float vol,float b_mod, char* fileName, Vector3 pipePos, float viscosity, Color color, float speed){
+void run_simulation (float rho, float vol,float b_mod, const char* fileName, Vector3 pipePos, float viscosity, Color color, float speed){
     //Smoother Edges
     SetConfigFlags(FLAG_MSAA_4X_HINT);
 
@@ -22,12 +22,17 @@ void run_simulation (float rho, float vol,float b_mod, char* fileName, Vector3 p
     //Create FluidSolver object
     FluidSolver Fluid_Sys {rho, vol, b_mod, fileName, pipePos, viscosity, color};
 
+    //Prepare fluid
+    Fluid_Sys.pipe->set_wall();
+    Fluid_Sys.init_fluid_pos();
+    Fluid_Sys.calculate_pressure_differential(speed);
+
     //Create camera
     Camera3D camera {0};
 
     //Initialise camera variables
     Vector3 pPos = Fluid_Sys.pipe->position;
-    camera.position = {pPos.x + 2, pPos.y + 5, pPos.z + 5};
+    camera.position = {pPos.x + 5, pPos.y + 15, pPos.z + 15};
     camera.up = {0.0, 1.0, 0.0};
     camera.target = pPos;
     camera.projection = CAMERA_PERSPECTIVE;
@@ -38,13 +43,6 @@ void run_simulation (float rho, float vol,float b_mod, char* fileName, Vector3 p
 
     //Simulation loop
     while (!WindowShouldClose()){
-        //Prepare fluid in first frame
-        if (frame == 0){
-            Fluid_Sys.pipe->set_wall();
-            Fluid_Sys.init_fluid_pos();
-            Fluid_Sys.calculate_pressure_differential(speed);
-        }
-
         //Update fluid physics
         Fluid_Sys.update_pressure_differential();
         Fluid_Sys.fluid_pressure();
@@ -54,7 +52,7 @@ void run_simulation (float rho, float vol,float b_mod, char* fileName, Vector3 p
         //Start Drawing
         BeginDrawing();
             //Set Background to Black for contrast
-            ClearBackground(BLACK);
+            ClearBackground(DARKGRAY);
 
             //Enter 3D Mode
             BeginMode3D(camera);
@@ -80,5 +78,8 @@ void test_model_simulation (){}
 
 //Execution function
 int main (){
+    //Run simulation
+    run_simulation(1000, 1.5, 5000, "../3D_Modeling/SimPipe.obj", {0, 0, 0}, 0.001, SKYBLUE, 0.2);
+
     return 0;
 }

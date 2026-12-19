@@ -25,13 +25,14 @@ export class Pipe {
         double width;
         double height;
         double dx;
+        BoundingBox bb;
         vector <vector<vector<double>>> pressure;
         vector <vector<vector<bool>>> is_wall;
         vector <vector<vector<double>>> alpha;
         vector <vector<vector<Vector3>>> cell_pos;
 
         //Create Constructor
-        Pipe (char* fileName, Vector3 p_origin){
+        Pipe (const char* fileName, Vector3 p_origin){
             //Initialise important variables
             pipeModel = LoadModel(fileName);
             origin = p_origin;
@@ -39,7 +40,7 @@ export class Pipe {
             is_wall = vector <vector<vector<bool>>>(x, vector<vector<bool>> (y, vector<bool> (z, true)));
             alpha = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
             cell_pos = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
-            BoundingBox bb = GetModelBoundingBox(pipeModel);
+            bb = GetModelBoundingBox(pipeModel);
             length = bb.max.x - bb.min.x;
             width = length / 2;
             height = length / 2;
@@ -83,6 +84,18 @@ export class Pipe {
                         //Get cell position
                         Vector3 p = cell_pos[a][b][c];
 
+                        //Get boundaries of the box
+                        float minY = bb.min.y + position.y;
+                        float maxY = bb.max.y + position.y;
+                        float minZ = bb.min.z + position.z;
+                        float maxZ = bb.max.z + position.z;
+
+                         // Instantly skip empty air outside the pipe's Y/Z bounds
+                        if (p.y < minY || p.y > maxY || p.z < minZ || p.z > maxZ) {
+                            is_wall[a][b][c] = true;
+                            continue;
+                        }
+
                         //Check if the cell is surrounded on all 6 sides
                         bool hitUp = GetRayCollisionMesh({p, {0, 1, 0}}, pipeModel.meshes[0], transform).hit;
                         bool hitDown = GetRayCollisionMesh({p, {0, -1, 0}}, pipeModel.meshes[0], transform).hit;
@@ -120,6 +133,8 @@ export class Pipe {
 
                         //Update is_wall as appropriate
                         is_wall[a][b][c] = (hits % 2 == 1);
+
+                        //cout << is_wall[a][b][c] ? 1 : 0;
                     }
                 }
             }
@@ -161,7 +176,7 @@ export class Pipe {
 
         //Draw the Pipe
         void draw (){
-            DrawModel(pipeModel, position, 1.0, RAYWHITE);
+            DrawModelWires(pipeModel, position, 1.0f, Fade(RAYWHITE, 0.6f));
         }
 
         //Create deconstructor
@@ -190,7 +205,7 @@ export class FluidSolver {
         Vector3 position;
 
         //Create constructor
-        FluidSolver (float rho, float vol,float b_mod, char* fileName, Vector3 pipePos, float viscosity, Color fColor){
+        FluidSolver (float rho, float vol,float b_mod, const char* fileName, Vector3 pipePos, float viscosity, Color fColor){
             //Initialise important variables
             ρ = rho;
             volume = vol;
