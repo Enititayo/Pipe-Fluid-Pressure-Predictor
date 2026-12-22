@@ -68,6 +68,12 @@ void run_simulation (float rho, float vol,float b_mod, const char* fileName, Vec
             //Update frame count
             frame++;
 
+            //Calculate Time
+            float time = frame * dT;
+
+            //On Screen Text
+            DrawText(TextFormat("Time: %0.2f s", time), 1400, 30, 20, RED);
+
         //End Drawing
         EndDrawing();
     }
@@ -79,7 +85,7 @@ void test_model_simulation (){}
 //Execution function
 int main (){
     //Run simulation
-    run_simulation(1000, 1.5, 5000, "../3D_Modeling/SimPipe.obj", {0, 0, 0}, 0.001, SKYBLUE, 0.2);
+    run_simulation(1000, 1.5, 5000, "../3D_Modeling/SimPipe.obj", {0, 0, 0}, 0.001, SKYBLUE, 10);
 
     return 0;
 }
