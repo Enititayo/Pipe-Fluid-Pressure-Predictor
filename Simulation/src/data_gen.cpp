@@ -103,7 +103,7 @@ void generate_data (){
                 for (int b = 0; b < y; b++){
                     for (int c= 0; c < z; c++){
                         if (Fluid_Sys.pipe->alpha[a][b][c] > 0) {
-                            v_sum += Vector3Length(Fluid_Sys.velocity);
+                            v_sum += Vector3Length(Fluid_Sys.velocity[a][b][c]);
                             count++;
                         }
                     }
