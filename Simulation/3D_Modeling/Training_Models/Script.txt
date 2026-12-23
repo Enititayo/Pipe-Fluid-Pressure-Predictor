@@ -4,7 +4,7 @@ import os
 OUT_DIR=r"C:\Users\Enititayo Oyewole\Documents\Practice\Python\AI_ML Learning\Projects\Pipe Fluid Pressure Predictor (Simulation & Modeling)\Simulation\3D_Modeling\Training_Models"
 COUNT=2000
 os.makedirs(OUT_DIR,exist_ok=True)
-random.seed(42)
+random.seed(31)
 def random_points():
     x=y=z=0.0
     r=random.uniform(0.8,1.2)
@@ -13,8 +13,10 @@ def random_points():
         x+=random.uniform(2.5,4)
         y+=random.uniform(-0.63,0.63)
         z+=random.uniform(-0.63,0.63)
-        radius=r*random.uniform(0.6,1.4)
+        radius=r*random.uniform(0.3,1.7)
         pts.append((x,y,z,radius))
+    x += 3
+    pts.append((x, y, z, radius))
     return pts
 
 def build_pipe(name):

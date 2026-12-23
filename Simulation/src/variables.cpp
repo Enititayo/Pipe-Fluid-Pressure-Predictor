@@ -15,7 +15,7 @@ export float g = 9.81f;
 export float dT = 1.0f / 1000.0f;
 
 //Frame per second
-export int FPS = 1000;
+export int FPS = 400;
 
 //Pressure step number
 export int step = 20;

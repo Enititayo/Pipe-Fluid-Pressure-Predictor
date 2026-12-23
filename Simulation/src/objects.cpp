@@ -112,27 +112,20 @@ export class Pipe {
                         }
 
                         //In the edge case scenario of a wall grid surrounded by wall grids
-                        int hits = 0;
                         Vector3 rayOrigin = p;
                         Vector3 dir = {0.001f, 1.0f, 0.001f};
 
-                        //Loop to count number of hits
-                        while (true){
-                            //Hit object
-                            RayCollision hit = GetRayCollisionMesh({rayOrigin, dir}, pipeModel.meshes[0], transform);
+                        //Fire off ray
+                        RayCollision hit = GetRayCollisionMesh({rayOrigin, dir}, pipeModel.meshes[0], transform);
 
-                            //End while loop if no hit is recorded
-                            if (!hit.hit) break;
-
-                            //Update hit if there is a hit
-                            hits++;
-
-                            //Step position infinitesimally
-                            rayOrigin = Vector3Add(hit.point, Vector3Scale(dir, 0.0001f));
+                        if (hit.hit){
+                            //Classify whether ray was leaving or entering solid by norma;
+                            bool inside_solid = Vector3DotProduct(hit.normal, dir) > 0.0f;
+                            is_wall[a][b][c] = inside_solid;
+                        } else {
+                            // Ray never hit anything → open space → fluid (not wall)
+                            is_wall[a][b][c] = false;
                         }
-
-                        //Update is_wall as appropriate
-                        is_wall[a][b][c] = (hits % 2 == 1);
 
                         //cout << is_wall[a][b][c] ? 1 : 0;
                     }
@@ -422,7 +415,7 @@ export class FluidSolver {
                         //Calculate surrounding pressures
                         if (!pipe->is_wall[a][b][c] && pipe->alpha[a][b][c] > 0){
                             P_back = a != 0 ? !pipe->is_wall[a - 1][b][c] ? pipe->pressure[a - 1][b][c] : P_grid : P_grid;
-                            P_front = a != x - 1 ? !pipe->is_wall[a + 1][b][c] ? pipe->pressure[a + 1][b][c] : P_grid : P_grid;
+                            P_front = a != x - 1 ? !pipe->is_wall[a + 1][b][c] ? pipe->pressure[a + 1][b][c] : P_grid : 0.0f;
                             P_down = b != 0 ? !pipe->is_wall[a][b - 1][c] ? pipe->pressure[a][b - 1][c] : P_grid : P_grid;
                             P_up = b != y - 1 ? !pipe->is_wall[a][b + 1][c] ? pipe->pressure[a][b + 1][c] : P_grid : P_grid;
                             P_left = c != 0  ? !pipe->is_wall[a][b][c - 1] ? pipe->pressure[a][b][c - 1] : P_grid : P_grid;
@@ -493,11 +486,14 @@ export class FluidSolver {
             for (int a = 0; a < x; a++){
                 for (int b = 0; b < y; b++){
                     for (int c = 0; c < z; c++){
-                        if (pipe->is_wall[a][b][c] || pipe->alpha[a][b][c] <= 0.0f) continue; 
-                        
+                        if (pipe->is_wall[a][b][c] || pipe->alpha[a][b][c] <= 0.0f){
+                            pipe->pressure[a][b][c] = 0;
+                            continue; 
+                        }
+
                         //Declare surrounding velocities
                         float U_in = a != 0 ? !pipe->is_wall[a - 1][b][c] ? velocity[a - 1][b][c].x : 0 : 0;
-                        float U_out = a != x - 1 ? !pipe->is_wall[a + 1][b][c] ? velocity[a + 1][b][c].x : 0 : 0;
+                        float U_out = a != x - 1 ? !pipe->is_wall[a + 1][b][c] ? velocity[a + 1][b][c].x : 0 : velocity[a][b][c].x;
                         float V_in = b != 0 ? !pipe->is_wall[a][b - 1][c] ? velocity[a][b - 1][c].y : 0 : 0;
                         float V_out = b != y - 1 ? !pipe->is_wall[a][b + 1][c] ? velocity[a][b + 1][c].y : 0 : 0;
                         float W_in = c != 0 ? !pipe->is_wall[a][b][c - 1] ? velocity[a][b][c - 1].z : 0 : 0;
@@ -630,5 +626,4 @@ export class FluidSolver {
                     }
                 }
             }
-        }
 };

@@ -32,7 +32,7 @@ void run_simulation (float rho, float vol,float b_mod, const char* fileName, Vec
 
     //Initialise camera variables
     Vector3 pPos = Fluid_Sys.pipe->position;
-    camera.position = {pPos.x + 5, pPos.y + 15, pPos.z + 15};
+    camera.position = {pPos.x - 5, pPos.y + 15, pPos.z + 15};
     camera.up = {0.0, 1.0, 0.0};
     camera.target = pPos;
     camera.projection = CAMERA_PERSPECTIVE;
@@ -77,6 +77,9 @@ void run_simulation (float rho, float vol,float b_mod, const char* fileName, Vec
         //End Drawing
         EndDrawing();
     }
+
+    //Close Window
+    CloseWindow();
 }
 
 //Run simulation with trained model
