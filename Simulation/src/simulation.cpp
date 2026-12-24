@@ -32,7 +32,7 @@ void run_simulation (float rho, float vol,float b_mod, const char* fileName, Vec
 
     //Initialise camera variables
     Vector3 pPos = Fluid_Sys.pipe->position;
-    camera.position = {pPos.x - 5, pPos.y + 15, pPos.z + 15};
+    camera.position = {pPos.x - 8, pPos.y + 10, pPos.z + 21};
     camera.up = {0.0, 1.0, 0.0};
     camera.target = pPos;
     camera.projection = CAMERA_PERSPECTIVE;
@@ -40,6 +40,8 @@ void run_simulation (float rho, float vol,float b_mod, const char* fileName, Vec
 
     //Create important variables
     int frame = 0;
+    float v_tot = 0;
+    float alpha_sum = 0;
 
     //Simulation loop
     while (!WindowShouldClose()){
@@ -48,6 +50,23 @@ void run_simulation (float rho, float vol,float b_mod, const char* fileName, Vec
         Fluid_Sys.fluid_pressure();
         Fluid_Sys.fluid_speed();
         Fluid_Sys.update();
+
+        //Break out of loop once mass is little
+        float total_mass = Fluid_Sys.volume * Fluid_Sys.ρ;
+        float mass_left = total_mass - Fluid_Sys.mass_out;
+        if (mass_left < 0.15 * total_mass) break;
+
+        //Calculate velocity at current step
+        for (int a = 0; a < x; a++){
+            for (int b = 0; b < y; b++){
+                for (int c= 0; c < z; c++){
+                    if (Fluid_Sys.pipe->alpha[a][b][c] > 0.01f) {
+                        v_tot += Vector3Length(Fluid_Sys.velocity[a][b][c]) * Fluid_Sys.pipe->alpha[a][b][c];
+                        alpha_sum += Fluid_Sys.pipe->alpha[a][b][c];
+                    }
+                }
+            }
+        }
 
         //Start Drawing
         BeginDrawing();
@@ -73,6 +92,8 @@ void run_simulation (float rho, float vol,float b_mod, const char* fileName, Vec
 
             //On Screen Text
             DrawText(TextFormat("Time: %0.2f s", time), 1400, 30, 20, RED);
+            DrawText(TextFormat("Avg. Speed: %0.2f m/s", v_tot / alpha_sum), 1300, 60, 20, RED);
+            DrawText(TextFormat("Mass Left: %0.2f kg", mass_left), 10, 30, 20, RED);
 
         //End Drawing
         EndDrawing();

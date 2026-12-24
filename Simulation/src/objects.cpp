@@ -222,7 +222,7 @@ export class FluidSolver {
                 for (int a = 0; a < y; a++){
                     for (int b = 0; b < z; b++){
                         //Check if water is in pipe
-                        if (pipe->alpha[i][a][b] > 0.05){
+                        if (pipe->alpha[i][a][b] > 0.01f){
                             //Draw Each Grid
                             DrawCube(pipe->cell_pos[i][a][b], pipe->dx, pipe->dx * pipe->alpha[i][a][b], pipe->dx, fluidColor);
                         }
@@ -626,4 +626,5 @@ export class FluidSolver {
                     }
                 }
             }
+        }
 };

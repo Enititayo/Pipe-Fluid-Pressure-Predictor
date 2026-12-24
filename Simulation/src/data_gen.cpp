@@ -44,8 +44,8 @@ void generate_data (){
 
         //Create new array for current pressure steps and raw velocity
         vector<float> pressure_step;
-        float v_tot;
-        int num = 0;
+        float v_tot = 0;
+        float alpha_sum = 0;
 
         //Get file path for particular pipe
         string strPath = "../3D_Modeling/Training_Models/Pipe_" + to_string(i) + ".obj";
@@ -91,32 +91,25 @@ void generate_data (){
             Fluid_Sys.update();
 
             //Break out of loop once mass is little
-            float mass_left = Fluid_Sys.volume * Fluid_Sys.ρ - Fluid_Sys.mass_out;
-            if (mass_left < 2) break;
-
-            //Create important variables for velocity evaluation
-            float v_sum = 0;
-            int count = 0
+            float total_mass = Fluid_Sys.volume * Fluid_Sys.ρ;
+            float mass_left = total_mass - Fluid_Sys.mass_out;
+            if (mass_left < 0.15 * total_mass) break;
 
             //Calculate velocity at current step
             for (int a = 0; a < x; a++){
                 for (int b = 0; b < y; b++){
                     for (int c= 0; c < z; c++){
-                        if (Fluid_Sys.pipe->alpha[a][b][c] > 0) {
-                            v_sum += Vector3Length(Fluid_Sys.velocity[a][b][c]);
-                            count++;
+                        if (Fluid_Sys.pipe->alpha[a][b][c] > 0.01f) {
+                            v_tot += Vector3Length(Fluid_Sys.velocity[a][b][c]) * Fluid_Sys.pipe->alpha[a][b][c];
+                            alpha_sum += Fluid_Sys.pipe->alpha[a][b][c];
                         }
                     }
                 }
             }
-
-            //Calculate average velocity at current frame
-            v_tot += v_sum / count;
-            num += 1;
         }
 
         //Populate velocity
-        velocity.push_back(v_tot / num);
+        velocity.push_back(v_tot / alpha_sum);
 
         //Close Window
         CloseWindow();

@@ -12,10 +12,10 @@ using namespace std;
 export float g = 9.81f;
 
 //Fixed time step
-export float dT = 1.0f / 1000.0f;
+export float dT = 1.0f / 500.0f;
 
 //Frame per second
-export int FPS = 400;
+export int FPS = 500;
 
 //Pressure step number
 export int step = 20;
