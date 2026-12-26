@@ -1,6 +1,7 @@
 //Include necessary libraries
 #include <iostream>
 #include <raylib.h>
+#include <rlgl.h>
 #include <raymath.h>
 import objects;
 import variables;
@@ -42,6 +43,9 @@ void run_simulation (float rho, float vol,float b_mod, const char* fileName, Vec
     int frame = 0;
     float v_tot = 0;
     float alpha_sum = 0;
+
+    // Open the video file using ffmpeg
+    FILE* ff = _popen("ffmpeg -y -f rawvideo -pix_fmt rgba -s 1600x900 -r 500 -i - " "-c:v libx264 -preset ultrafast -crf 18 -pix_fmt yuv420p \"../media/pipe sim.mp4\"", "wb");
 
     //Simulation loop
     while (!WindowShouldClose()){
@@ -93,11 +97,27 @@ void run_simulation (float rho, float vol,float b_mod, const char* fileName, Vec
             //On Screen Text
             DrawText(TextFormat("Time: %0.2f s", time), 1400, 30, 20, RED);
             DrawText(TextFormat("Avg. Speed: %0.2f m/s", v_tot / alpha_sum), 1300, 60, 20, RED);
-            DrawText(TextFormat("Mass Left: %0.2f kg", mass_left), 10, 30, 20, RED);
+            DrawText(TextFormat("Mass Left: %0.2f kg", mass_left), 20, 30, 20, RED);
+            DrawText(TextFormat("Target Speed: %0.2f m/s", speed), 20, 60, 20, RED);
+
+            //Push pending text to the framebuffer
+            rlDrawRenderBatchActive();   
+
+            //Load Image
+            Image img = LoadImageFromScreen();
+
+            //Write image onto video
+            fwrite(img.data, 1, 1600 * 900 * 4, ff);
+
+            //Unload image tosave memory
+            UnloadImage(img);
 
         //End Drawing
         EndDrawing();
     }
+
+    //Close file
+    _pclose(ff);
 
     //Close Window
     CloseWindow();
@@ -109,7 +129,7 @@ void test_model_simulation (){}
 //Execution function
 int main (){
     //Run simulation
-    run_simulation(1000, 1.5, 5000, "../3D_Modeling/SimPipe.obj", {0, 0, 0}, 0.001, SKYBLUE, 10);
+    //run_simulation(1000, 1.5, 5000, "../3D_Modeling/SimPipe.obj", {0, 0, 0}, 0.001, SKYBLUE, 10);
 
     return 0;
 }

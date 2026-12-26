@@ -461,6 +461,11 @@ export class FluidSolver {
                         //Update velocity
                         velocity[d][e][f] += Vector3Scale(acceleration[d][e][f], dT);
 
+                        //Cap velocity
+                        float vmax = (float)pipe->dx / dT;
+                        float vmag = Vector3Length(velocity[d][e][f]);
+                        if (vmag > vmax) velocity[d][e][f] = Vector3Scale(velocity[d][e][f], vmax / vmag);
+
                         //Declare velocity reference of current grid
                         Vector3& v = velocity[d][e][f];
 

@@ -27,6 +27,10 @@ void generate_data (){
     //Seed the Mersenne twister engine
     mt19937 gen(rd());
 
+    // Prevent the window from ever appearing on screen
+    SetConfigFlags(FLAG_WINDOW_HIDDEN);
+    InitWindow(1, 1, "Generate Data");
+
     //Loop through the 2000 pipes
     for (int i = 0; i < 2000; i++){
         //Specify the range for each feature
@@ -49,11 +53,7 @@ void generate_data (){
 
         //Get file path for particular pipe
         string strPath = "../3D_Modeling/Training_Models/Pipe_" + to_string(i) + ".obj";
-        const char* filePath = static_cast<const char*> strPath;
-
-        // Prevent the window from ever appearing on screen
-        SetConfigFlags(FLAG_WINDOW_HIDDEN);
-        InitWindow(1, 1, "Generate Data");
+        const char* filePath = strPath.c_str();
 
         //Create FluidSolver object
         FluidSolver Fluid_Sys {rho, vol, b_mod, filePath, {0, 0, 0}, μ, BLUE};
@@ -64,9 +64,9 @@ void generate_data (){
         Fluid_Sys.calculate_pressure_differential(speed);
 
         //Save Pipe Geometry
-        string path = ".../Model/data/Pipe_Geometry/Pipe_" + to_string(i) + ".bin";
-        const char* binPath = static_cast<const char*> path;
-        Fluid_Sys.pipe->save_wall();
+        string path = "../../Model/data/Pipe_Geometry/Pipe_" + to_string(i) + ".bin";
+        const char* binPath = path.c_str();
+        Fluid_Sys.pipe->save_wall(binPath);
 
         //Populate all features except velocity
         bulk_mod.push_back(Fluid_Sys.bulk_modulus);
@@ -82,8 +82,12 @@ void generate_data (){
         //Populate actual pressure feature
         pressure.push_back(pressure_step);
 
+        //Track step and max_step
+        int step = 0;
+        int max_step = 5000;
+
         //Data Generation loop
-        while (true){
+        while (step < max_step){
             //Update fluid physics
             Fluid_Sys.update_pressure_differential();
             Fluid_Sys.fluid_pressure();
@@ -95,13 +99,15 @@ void generate_data (){
             float mass_left = total_mass - Fluid_Sys.mass_out;
             if (mass_left < 0.15 * total_mass) break;
 
-            //Calculate velocity at current step
-            for (int a = 0; a < x; a++){
-                for (int b = 0; b < y; b++){
-                    for (int c= 0; c < z; c++){
-                        if (Fluid_Sys.pipe->alpha[a][b][c] > 0.01f) {
-                            v_tot += Vector3Length(Fluid_Sys.velocity[a][b][c]) * Fluid_Sys.pipe->alpha[a][b][c];
-                            alpha_sum += Fluid_Sys.pipe->alpha[a][b][c];
+            if (step % 100 == 0){
+                //Calculate velocity at current step
+                for (int a = 0; a < x; a++){
+                    for (int b = 0; b < y; b++){
+                        for (int c= 0; c < z; c++){
+                            if (Fluid_Sys.pipe->alpha[a][b][c] > 0.01f) {
+                                v_tot += Vector3Length(Fluid_Sys.velocity[a][b][c]) * Fluid_Sys.pipe->alpha[a][b][c];
+                                alpha_sum += Fluid_Sys.pipe->alpha[a][b][c];
+                            }
                         }
                     }
                 }
@@ -111,23 +117,23 @@ void generate_data (){
         //Populate velocity
         velocity.push_back(v_tot / alpha_sum);
 
-        //Close Window
-        CloseWindow();
+        //Print out each iteration
+        cout << "Pipe " << i << ", Target: " << speed << "m/s, " << "Actual: " << v_tot / alpha_sum << "m/s\n";
     }
 
     //Create File
     fstream file;
 
     //Open file
-    file.open(".../Model/data/pipe_pressure.csv");
+    file.open("../../Model/data/pipe_pressure.csv");
 
     //Populate file
     if (file.is_open()){
         //Write header
         file << "Bulk Modulus,Velocity,Density,Volume,Viscosity,";
 
-        for (int i = 1; i <= pressure[0].size; i++) {
-            file << "P_" << i << (i == pressure[0].size ? "\n" : ",");
+        for (int i = 1; i <= pressure[0].size(); i++) {
+            file << "P_" << i << (i == pressure[0].size() ? "\n" : ",");
         }
 
         //Write values
@@ -135,16 +141,22 @@ void generate_data (){
             file << bulk_mod[a] << "," << velocity[a] << "," << density[a] << "," << volume[a] << "," << viscosity[a] << ",";
 
             for (int b = 0; b < pressure[a].size(); b++) {
-                file << pressure[a][b] << (i == 20 ? "\n" : ",");
+                file << pressure[a][b] << (b == 20 ? "\n" : ",");
             }
         }
     }
 
     //Close file
     file.close();
+
+    //Close Window
+    CloseWindow();
 }
 
 //Execution function
 int main (){
+    //Generate data
+    generate_data();
+
     return 0;
 }
