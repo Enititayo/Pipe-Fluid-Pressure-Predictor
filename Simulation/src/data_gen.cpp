@@ -19,6 +19,7 @@ void generate_data (){
     vector<float> density;
     vector<float> volume;
     vector<float> viscosity;
+    vector<string> bin_Path;
     vector<vector<float>> pressure;
 
     //Obtain a random seed from the hardware
@@ -73,6 +74,7 @@ void generate_data (){
         density.push_back(Fluid_Sys.ρ);
         volume.push_back(Fluid_Sys.volume);
         viscosity.push_back(Fluid_Sys.μ);
+        bin_Path.push_back("Pipe_" + to_string(i) + ".bin");
 
         //Populate pressure step array for pressure feature 
         for (auto arr: Fluid_Sys.ΔP){
@@ -130,7 +132,7 @@ void generate_data (){
     //Populate file
     if (file.is_open()){
         //Write header
-        file << "Bulk Modulus,Velocity,Density,Volume,Viscosity,";
+        file << "Geometry Name,Bulk Modulus,Velocity,Density,Volume,Viscosity,";
 
         for (int i = 1; i <= pressure[0].size(); i++) {
             file << "P_" << i << (i == pressure[0].size() ? "\n" : ",");
@@ -138,7 +140,7 @@ void generate_data (){
 
         //Write values
         for (int a = 0; a < velocity.size(); a++){
-            file << bulk_mod[a] << "," << velocity[a] << "," << density[a] << "," << volume[a] << "," << viscosity[a] << ",";
+            file << bin_Path[a] << "," << bulk_mod[a] << "," << velocity[a] << "," << density[a] << "," << volume[a] << "," << viscosity[a] << ",";
 
             for (int b = 0; b < pressure[a].size(); b++) {
                 file << pressure[a][b] << (b == 20 ? "\n" : ",");
