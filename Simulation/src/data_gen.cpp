@@ -19,6 +19,7 @@ void generate_data (){
     vector<float> density;
     vector<float> volume;
     vector<float> viscosity;
+    vector<float> avg_csa
     vector<string> bin_Path;
     vector<vector<float>> pressure;
 
@@ -74,6 +75,7 @@ void generate_data (){
         density.push_back(Fluid_Sys.ρ);
         volume.push_back(Fluid_Sys.volume);
         viscosity.push_back(Fluid_Sys.μ);
+        avg_csa.push_back(Fluid_Sys.csa);
         bin_Path.push_back("Pipe_" + to_string(i) + ".bin");
 
         //Populate pressure step array for pressure feature 
@@ -123,33 +125,81 @@ void generate_data (){
         cout << "Pipe " << i << ", Target: " << speed << "m/s, " << "Actual: " << v_tot / alpha_sum << "m/s\n";
     }
 
+    //Size of array
+    int len = velocity.size();
+    int step_1 = (len * 17) / 20;
+
     //Create File
     fstream file;
 
     //Open file
-    file.open("../../Model/data/pipe_pressure.csv");
+    file.open("../../Model/data/pipe_pressure_train.csv");
 
     //Populate file
     if (file.is_open()){
         //Write header
         file << "Geometry Name,Bulk Modulus,Velocity,Density,Volume,Viscosity,";
 
+        for (int i = 1; i <= avg_csa[0].size(); i++) {
+            file << "A_" << i << ",";
+        }
+
         for (int i = 1; i <= pressure[0].size(); i++) {
             file << "P_" << i << (i == pressure[0].size() ? "\n" : ",");
         }
 
         //Write values
-        for (int a = 0; a < velocity.size(); a++){
+        for (int a = 0; a < step_1; a++){
             file << bin_Path[a] << "," << bulk_mod[a] << "," << velocity[a] << "," << density[a] << "," << volume[a] << "," << viscosity[a] << ",";
 
+            for (int c = 1; c <= avg_csa[a].size(); c++) {
+                file << avg_csa[a][b] << ",";
+            }
+
             for (int b = 0; b < pressure[a].size(); b++) {
-                file << pressure[a][b] << (b == 20 ? "\n" : ",");
+                file << pressure[a][b] << (b == 19 ? "\n" : ",");
             }
         }
     }
 
     //Close file
     file.close();
+
+    //Create Test Data File
+    fstream fileT;
+
+    //Open test data file
+    fileT.open("../../Model/data/pipe_pressure_test.csv");
+
+    //Populate test data file
+    if (fileT.is_open()){
+        //Write header
+        fileT << "Geometry Name,Bulk Modulus,Velocity,Density,Volume,Viscosity,";
+
+        for (int i = 1; i <= avg_csa[0].size(); i++) {
+            fileT << "A_" << i << ",";
+        }
+
+        for (int i = 1; i <= pressure[0].size(); i++) {
+            fileT << "P_" << i << (i == pressure[0].size() ? "\n" : ",");
+        }
+
+        //Write values
+        for (int a = step_1; a < len; a++){
+            fileT << bin_Path[a] << "," << bulk_mod[a] << "," << velocity[a] << "," << density[a] << "," << volume[a] << "," << viscosity[a] << ",";
+
+            for (int c = 1; c <= avg_csa[a].size(); c++) {
+                fileT << avg_csa[a][b] << ",";
+            }
+
+            for (int b = 0; b < pressure[a].size(); b++) {
+                fileT << pressure[a][b] << (b == 19 ? "\n" : ",");
+            }
+        }
+    }
+
+    //Close test data file
+    fileT.close();
 
     //Close Window
     CloseWindow();

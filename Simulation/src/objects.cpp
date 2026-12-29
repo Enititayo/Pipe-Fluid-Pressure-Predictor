@@ -190,6 +190,7 @@ export class FluidSolver {
         float mass_out;
         Color fluidColor;
         unique_ptr<Pipe> pipe;
+        vector<float> csa;
         vector <vector<float>> ΔP;
         vector <vector<vector<Vector3>>> velocity;
         vector <vector<vector<Vector3>>> acceleration;
@@ -208,6 +209,7 @@ export class FluidSolver {
             fluidColor = fColor;
             ΔP_curr = 0;
             mass_out = 0;
+            avg_csa = 0;
             velocity = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             acceleration = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             Δα = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
@@ -315,6 +317,9 @@ export class FluidSolver {
                 float R_avg = sum / radii.size();
                 float pressure = (ρ * g * (height_out - height_in)) + ((8 * μ * Lstep * dsrdSpeed) / (R_avg * R_avg));
                 arr.at(1) = pressure;
+
+                //Update area variables
+                csa.push_back(R_avg * R_avg * PI)
             }
         }
 
