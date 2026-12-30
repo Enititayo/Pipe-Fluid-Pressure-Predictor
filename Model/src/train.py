@@ -134,7 +134,7 @@ for _ in range(epochs):
 
         total_loss += loss
 
-    if _ % 10 == 0: print(f"Epoch {_} | Loss: {loss / len(dataload)}")
+    if _ % 10 == 0: print(f"Epoch {_} | Loss: {total_loss / len(dataload)}")
 
 #Save model
 torch.save(model.state_dict(), "Model/models/FluidModel.pth")
