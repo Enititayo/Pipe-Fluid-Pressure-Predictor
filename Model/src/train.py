@@ -29,6 +29,7 @@ class FluidModel(nn.Module):
 
         #Linear Layer
         self.linear_layer = nn.Sequential(
+            nn.BatchNorm1d(in_features),
             nn.Linear(in_features, 64),
             nn.ReLU(),
             nn.BatchNorm1d(64)
@@ -69,15 +70,15 @@ def physics_informed_loss(predictions, target, input, area):
     #Loop through multistep output
     for i in range(20):
         #Initialise important variables for mass continuity and momentum conservation loss tracking
-        density = input[:, 4]
-        velocity = input[:, 3]
-        viscosity = input[:, 6]
+        density = input[:, 3]
+        velocity = input[:, 2]
+        viscosity = input[:, 5]
         dx = input[:, 1]
         dt = dx / velocity
         curr_pressure = predictions[:, i]
         init_pressure = predictions[:, i] if i == 0 else predictions[:, i - 1]
         curr_area = area[:, i]
-        init_area = area[:, i - 1]
+        init_area = area[:, i] if i == 0 else area[:, i - 1]
         diameter = 2 * torch.sqrt(curr_area / torch.pi)
         curr_Q = curr_area * velocity
         init_Q = init_area *  velocity
@@ -87,54 +88,58 @@ def physics_informed_loss(predictions, target, input, area):
         #Calculate and accumulate  mass continuity and momentum conservation losses
         if i == 0:
             curr_m = (((curr_pressure - init_pressure) / dt) + ((density * (velocity ** 2) * (curr_Q - init_Q)) / (curr_area * dx) )) ** 2
-            curr_p = (((curr_Q - init_Q) / dt) + ((curr_area * (curr_pressure - init_pressure)) / (density * dx)) + ((f * curr_Q * curr_Q) / (2 * area * diameter))) ** 2
+            curr_p = (((curr_Q - init_Q) / dt) + ((curr_area * (curr_pressure - init_pressure)) / (density * dx)) + ((f * curr_Q * curr_Q) / (2 * curr_area * diameter))) ** 2
         else:
             curr_m += (((curr_pressure - init_pressure) / dt) + ((density * (velocity ** 2) * (curr_Q - init_Q)) / (curr_area * dx) )) ** 2
-            curr_p += (((curr_Q - init_Q) / dt) + ((curr_area * (curr_pressure - init_pressure)) / (density * dx)) + ((f * curr_Q * curr_Q) / (2 * area * diameter))) ** 2
+            curr_p += (((curr_Q - init_Q) / dt) + ((curr_area * (curr_pressure - init_pressure)) / (density * dx)) + ((f * curr_Q * curr_Q) / (2 * curr_area * diameter))) ** 2
 
     #Evaluate physics informed losses
     mass_loss = curr_m.mean() / 20
     p_loss = curr_p.mean() / 20
 
     #Return total loss
-    return mse.item() + (mass_loss * 0.15) + (p_loss * 0.15)
+    return mse + (mass_loss * 0.15) + (p_loss * 0.15)
 
-#Load data
-data = FluidDataset("Model/data/pipe_pressure_train.csv")
-dataload = DataLoader(data, batch_size=16, shuffle=True)
 
-#Create model and important training variables
-model = FluidModel(data[0].shape[0], data[1].shape[1], data[2].shape[1]).to(device)
-epochs = 5000
-learning_rate = 0.001
-optimizer = optim.Adam(model.parameters(), learning_rate)
-scheduler = optim.lr_scheduler.StepLR(optimizer, step_size=2200)
+if __name__ == "__main__":
+    #Load data
+    data = FluidDataset("Model/data/pipe_pressure_train.csv")
+    dataload = DataLoader(data, batch_size=16, shuffle=True)
 
-#Train model
-for _ in range(epochs):
-    #Put model in training mode
-    model.train()
-    total_loss = 0
+    #Create model and important training variables
+    model = FluidModel(data[0][0].shape[0], data[0][1].shape[0], data[0][2].shape[0]).to(device)
+    epochs = 5000
+    learning_rate = 0.001
+    optimizer = optim.Adam(model.parameters(), learning_rate)
+    scheduler = optim.lr_scheduler.StepLR(optimizer, step_size=2200)
 
-    for bin, x, y, area in dataload:
-        #Forward pass
-        y_pred = model(bin, x)
+    #Train model
+    for _ in range(epochs):
+        #Put model in training mode
+        model.train()
+        total_loss = 0
 
-        #Calculate loss
-        loss = physics_informed_loss(y_pred, y, x, area)
+        for bin, x, y, area in dataload:
+            #Forward pass
+            y_pred = model(bin, x)
 
-        #Zero out gradient
-        optimizer.zero_grad()
+            #Calculate loss
+            loss = physics_informed_loss(y_pred, y, x, area)
 
-        #Backward pass
-        loss.backward()
+            #Zero out gradient
+            optimizer.zero_grad()
 
-        #Adjust weights
-        optimizer.step()
+            #Backward pass
+            loss.backward()
 
-        total_loss += loss
+            #Adjust weights
+            optimizer.step()
 
-    if _ % 10 == 0: print(f"Epoch {_} | Loss: {total_loss / len(dataload)}")
+            total_loss += loss.item()
 
-#Save model
-torch.save(model.state_dict(), "Model/models/FluidModel.pth")
+        scheduler.step()
+
+        if _ % 10 == 0: print(f"Epoch {_} | Loss: {total_loss / len(dataload)}")
+
+    #Save model
+    torch.save(model.state_dict(), "Model/models/FluidModel.pth")
