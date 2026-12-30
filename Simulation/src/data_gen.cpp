@@ -19,8 +19,9 @@ void generate_data (){
     vector<float> density;
     vector<float> volume;
     vector<float> viscosity;
-    vector<float> avg_csa
+    vector<float> dx;
     vector<string> bin_Path;
+    vector<vector<float>> avg_csa;
     vector<vector<float>> pressure;
 
     //Obtain a random seed from the hardware
@@ -76,6 +77,7 @@ void generate_data (){
         volume.push_back(Fluid_Sys.volume);
         viscosity.push_back(Fluid_Sys.μ);
         avg_csa.push_back(Fluid_Sys.csa);
+        dx.push_back(Fluid_Sys.pipe->dx);
         bin_Path.push_back("Pipe_" + to_string(i) + ".bin");
 
         //Populate pressure step array for pressure feature 
@@ -138,7 +140,7 @@ void generate_data (){
     //Populate file
     if (file.is_open()){
         //Write header
-        file << "Geometry Name,Bulk Modulus,Velocity,Density,Volume,Viscosity,";
+        file << "Geometry Name,dx,Bulk Modulus,Velocity,Density,Volume,Viscosity,";
 
         for (int i = 1; i <= avg_csa[0].size(); i++) {
             file << "A_" << i << ",";
@@ -150,10 +152,10 @@ void generate_data (){
 
         //Write values
         for (int a = 0; a < step_1; a++){
-            file << bin_Path[a] << "," << bulk_mod[a] << "," << velocity[a] << "," << density[a] << "," << volume[a] << "," << viscosity[a] << ",";
+            file << bin_Path[a] << "," << dx[a] << "," << bulk_mod[a] << "," << velocity[a] << "," << density[a] << "," << volume[a] << "," << viscosity[a] << ",";
 
-            for (int c = 1; c <= avg_csa[a].size(); c++) {
-                file << avg_csa[a][b] << ",";
+            for (int c = 0; c < avg_csa[a].size(); c++) {
+                file << avg_csa[a][c] << ",";
             }
 
             for (int b = 0; b < pressure[a].size(); b++) {
@@ -174,7 +176,7 @@ void generate_data (){
     //Populate test data file
     if (fileT.is_open()){
         //Write header
-        fileT << "Geometry Name,Bulk Modulus,Velocity,Density,Volume,Viscosity,";
+        fileT << "Geometry Name,dx,Bulk Modulus,Velocity,Density,Volume,Viscosity,";
 
         for (int i = 1; i <= avg_csa[0].size(); i++) {
             fileT << "A_" << i << ",";
@@ -186,10 +188,10 @@ void generate_data (){
 
         //Write values
         for (int a = step_1; a < len; a++){
-            fileT << bin_Path[a] << "," << bulk_mod[a] << "," << velocity[a] << "," << density[a] << "," << volume[a] << "," << viscosity[a] << ",";
+            fileT << bin_Path[a] << "," << dx[a] << "," << bulk_mod[a] << "," << velocity[a] << "," << density[a] << "," << volume[a] << "," << viscosity[a] << ",";
 
-            for (int c = 1; c <= avg_csa[a].size(); c++) {
-                fileT << avg_csa[a][b] << ",";
+            for (int c = 0; c < avg_csa[a].size(); c++) {
+                fileT << avg_csa[a][c] << ",";
             }
 
             for (int b = 0; b < pressure[a].size(); b++) {

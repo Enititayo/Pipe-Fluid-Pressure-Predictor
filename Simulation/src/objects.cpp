@@ -209,7 +209,7 @@ export class FluidSolver {
             fluidColor = fColor;
             ΔP_curr = 0;
             mass_out = 0;
-            avg_csa = 0;
+            csa = vector<float>(step, 0);
             velocity = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             acceleration = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             Δα = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
@@ -319,7 +319,7 @@ export class FluidSolver {
                 arr.at(1) = pressure;
 
                 //Update area variables
-                csa.push_back(R_avg * R_avg * PI)
+                csa.push_back(R_avg * R_avg * PI);
             }
         }
 

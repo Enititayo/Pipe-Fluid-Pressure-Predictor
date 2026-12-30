@@ -17,11 +17,11 @@ class FluidDataset(Dataset):
         self.file_header = "../data/Pipe Geometry/" 
 
         #Separate input from output
-        self.input = torch.tensor(self.df[["Bulk Modulus", "Velocity", "Density", "Volume", "Viscosity"]], dtype=torch.float32, device=self.device)
-        output = self.df.drop(["Geometry Name", "Bulk Modulus", "Velocity", "Density", "Volume", "Viscosity"])
+        self.input = torch.tensor(self.df[["Bulk Modulus", "dx", "Velocity", "Density", "Volume", "Viscosity"]], dtype=torch.float32, device=self.device)
+        output = self.df.drop(["Geometry Name", "dx", "Bulk Modulus", "Velocity", "Density", "Volume", "Viscosity"])
 
-        self.target = torch.tensor(output.drop([f"A_{i}" for i in range(1, 21)]), dtype=torch.float32)
-        self.area = torch.tensor(output.drop([f"P_{i}" for i in range(1, 21)]), dtype=torch.float32)
+        self.target = torch.tensor(output.drop([f"A_{i}" for i in range(1, 21)]), dtype=torch.float32, device=self.device)
+        self.area = torch.tensor(output.drop([f"P_{i}" for i in range(1, 21)]), dtype=torch.float32, device=self.device)
 
 
     #Dataset length
