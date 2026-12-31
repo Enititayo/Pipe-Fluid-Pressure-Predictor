@@ -14,7 +14,7 @@ class FluidDataset(Dataset):
 
         #Create a list for the binary file
         self.bin_files = self.df["Geometry Name"].values
-        self.file_header = "../data/Pipe Geometry/" 
+        self.file_header = "Model/data/Pipe Geometry/" 
 
         #Separate input from output
         self.input = torch.tensor(self.df[["Bulk Modulus", "dx", "Velocity", "Density", "Volume", "Viscosity"]].values, dtype=torch.float32, device=self.device)

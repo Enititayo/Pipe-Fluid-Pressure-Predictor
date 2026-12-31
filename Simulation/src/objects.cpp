@@ -119,7 +119,7 @@ export class Pipe {
                         RayCollision hit = GetRayCollisionMesh({rayOrigin, dir}, pipeModel.meshes[0], transform);
 
                         if (hit.hit){
-                            //Classify whether ray was leaving or entering solid by norma;
+                            //Classify whether ray was leaving or entering solid by normal;
                             bool inside_solid = Vector3DotProduct(hit.normal, dir) > 0.0f;
                             is_wall[a][b][c] = inside_solid;
                         } else {
@@ -165,6 +165,39 @@ export class Pipe {
 
             //Return false if file doesnt open
             return false;
+        }
+
+        //Load is_wall grid from binary file
+        bool load_wall (const string& filePath){
+            //Open file
+            ifstream file(filePath, ios::binary);
+
+            if (!file.is_open()) return false;
+
+            //Read dimensions header
+            vector<int> dims(3);
+            file.read(reinterpret_cast<char*>(dims.data()), 3 * sizeof(int));
+            if (!file.good()) return false;
+
+            //Check dimensions match current grid
+            if (dims[0] != x || dims[1] != y || dims[2] != z) return false;
+
+            //Read data buffer
+            vector<uint8_t> buffer(x * y * z);
+            file.read(reinterpret_cast<char*>(buffer.data()), buffer.size());
+            if (!file.good()) return false;
+
+            //Populate is_wall
+            int idx = 0;
+            for (int a = 0; a < x; a++){
+                for (int b = 0; b < y; b++){
+                    for (int c = 0; c < z; c++){
+                        is_wall[a][b][c] = (buffer[idx++] != 0);
+                    }
+                }
+            }
+
+            return true;
         }
 
         //Draw the Pipe
@@ -572,9 +605,9 @@ export class FluidSolver {
                             float distance_Z = velocity[a][b][c].z * dT;
 
                             //Calculate volume lost in each direction
-                            float vol_X = pow(pipe->dx, 2) * distance_X;
-                            float vol_Y = pow(pipe->dx, 2) * distance_Y;
-                            float vol_Z = pow(pipe->dx, 2) * distance_Z;
+                            float vol_X = pipe->dx * pipe->dx * distance_X;
+                            float vol_Y = pipe->dx * pipe->dx * distance_Y;
+                            float vol_Z = pipe->dx * pipe->dx * distance_Z;
 
                             //Calculate current cube volume
                             float curr_vol = pipe->alpha[a][b][c] * cube_vol;
@@ -637,4 +670,28 @@ export class FluidSolver {
                 }
             }
         }
+
+        //Calculate average velocity
+        float instantaneous_velocity(){
+            float v_tot = 0;
+            float alpha_sum = 0;
+
+            //Calculate velocity across grid
+            for (int a = 0; a < x; a++){
+                for (int b = 0; b < y; b++){
+                    for (int c= 0; c < z; c++){
+                        if (Fluid_Sys.pipe->alpha[a][b][c] > 0.01f) {
+                            v_tot += Vector3Length(Fluid_Sys.velocity[a][b][c]) * Fluid_Sys.pipe->alpha[a][b][c];
+                            alpha_sum += Fluid_Sys.pipe->alpha[a][b][c];
+                        }
+                    }
+                }
+            }
+
+            //Return fluid velocity
+            return alpha_sum > 0.0f ? v_tot / alpha_sum : 0.0f;
+        }
 };
+
+//Forecast pressure differential using trained model
+export float forecast_pressure_differential(FluidSolver& fluid, float speed){}

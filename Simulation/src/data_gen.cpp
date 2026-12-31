@@ -49,27 +49,29 @@ void generate_data (){
         float speed = dist_v(gen);
         float b_mod = rho * 5;
 
-        //Create new array for current pressure steps and raw velocity
+        //Create new array for current pressure steps
         vector<float> pressure_step;
-        float v_tot = 0;
-        float alpha_sum = 0;
 
         //Get file path for particular pipe
         string strPath = "../3D_Modeling/Training_Models/Pipe_" + to_string(i) + ".obj";
         const char* filePath = strPath.c_str();
 
+        //Create file path for bin file
+        string path = "../../Model/data/Pipe_Geometry/Pipe_" + to_string(i) + ".bin";
+        const char* binPath = path.c_str();
+
         //Create FluidSolver object
         FluidSolver Fluid_Sys {rho, vol, b_mod, filePath, {0, 0, 0}, μ, BLUE};
 
         //Prepare fluid
-        Fluid_Sys.pipe->set_wall();
+        double t3 = GetTime();
+        if (!Fluid_Sys.pipe->load_wall(binPath)) {
+            Fluid_Sys.pipe->set_wall();
+            Fluid_Sys.pipe->save_wall(binPath);
+        }
+        double t4 = GetTime();
         Fluid_Sys.init_fluid_pos();
         Fluid_Sys.calculate_pressure_differential(speed);
-
-        //Save Pipe Geometry
-        string path = "../../Model/data/Pipe_Geometry/Pipe_" + to_string(i) + ".bin";
-        const char* binPath = path.c_str();
-        Fluid_Sys.pipe->save_wall(binPath);
 
         //Populate all features except velocity
         bulk_mod.push_back(Fluid_Sys.bulk_modulus);
@@ -90,7 +92,10 @@ void generate_data (){
 
         //Track step and max_step
         int step = 0;
-        int max_step = 5000;
+        int max_step = 3000;
+
+        int stable = 0;
+        float last_mass_out = 0.0f;
 
         //Data Generation loop
         while (step < max_step){
@@ -103,28 +108,26 @@ void generate_data (){
             //Break out of loop once mass is little
             float total_mass = Fluid_Sys.volume * Fluid_Sys.ρ;
             float mass_left = total_mass - Fluid_Sys.mass_out;
-            if (mass_left < 0.15 * total_mass) break;
+            if (mass_left < 0.99 * total_mass) break;
 
-            if (step % 100 == 0){
-                //Calculate velocity at current step
-                for (int a = 0; a < x; a++){
-                    for (int b = 0; b < y; b++){
-                        for (int c= 0; c < z; c++){
-                            if (Fluid_Sys.pipe->alpha[a][b][c] > 0.01f) {
-                                v_tot += Vector3Length(Fluid_Sys.velocity[a][b][c]) * Fluid_Sys.pipe->alpha[a][b][c];
-                                alpha_sum += Fluid_Sys.pipe->alpha[a][b][c];
-                            }
-                        }
-                    }
-                }
+            //Steady state check
+            if (fabsf(Fluid_Sys.mass_out - last_mass_out) < 1e-4f * total_mass){
+                stable++;
+                if (stable > 2000) break;
+            } else {
+                stable = 0;
             }
+            last_mass_out = Fluid_Sys.mass_out;
+
+            //Update step
+            step ++;
         }
 
         //Populate velocity
-        velocity.push_back(v_tot / alpha_sum);
+        velocity.push_back(Fluid_Sys.instantaneous_velocity());
 
         //Print out each iteration
-        cout << "Pipe " << i << ", Target: " << speed << "m/s, " << "Actual: " << v_tot / alpha_sum << "m/s\n";
+        cout << "Pipe " << i << ", Target: " << speed << "m/s, " << "Time: " << t4 - t3 << ", Actual: " << velocity[i] << "m/s\n";
     }
 
     //Size of array
