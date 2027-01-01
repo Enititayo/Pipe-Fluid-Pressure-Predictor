@@ -5,7 +5,9 @@
             "includePath": [
                 "${workspaceFolder}/**",
                 "C:/Users/Enititayo Oyewole/vcpkg/installed/x64-windows/include",
-                "C:/Users/Enititayo Oyewole/vcpkg/installed/x64-windows/include/eigen3"
+                "C:/Users/Enititayo Oyewole/vcpkg/installed/x64-windows/include/eigen3",
+                "C:/libtorch/include",
+                "C:/libtorch/include/torch/csrc/api/include"
             ],
             "defines": [
                 "_DEBUG",

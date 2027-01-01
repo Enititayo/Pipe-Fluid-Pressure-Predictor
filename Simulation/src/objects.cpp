@@ -5,6 +5,7 @@ module;
 #include <cmath>
 #include <raylib.h>
 #include <raymath.h>
+#include <torch/torch.h>
 #include <fstream>
 #include <cstdint>
 #include <memory>
@@ -680,9 +681,9 @@ export class FluidSolver {
             for (int a = 0; a < x; a++){
                 for (int b = 0; b < y; b++){
                     for (int c= 0; c < z; c++){
-                        if (Fluid_Sys.pipe->alpha[a][b][c] > 0.01f) {
-                            v_tot += Vector3Length(Fluid_Sys.velocity[a][b][c]) * Fluid_Sys.pipe->alpha[a][b][c];
-                            alpha_sum += Fluid_Sys.pipe->alpha[a][b][c];
+                        if (pipe->alpha[a][b][c] > 0.01f) {
+                            v_tot += Vector3Length(velocity[a][b][c]) * pipe->alpha[a][b][c];
+                            alpha_sum += pipe->alpha[a][b][c];
                         }
                     }
                 }
@@ -694,4 +695,49 @@ export class FluidSolver {
 };
 
 //Forecast pressure differential using trained model
-export float forecast_pressure_differential(FluidSolver& fluid, float speed){}
+export bool forecast_pressure_differential(FluidSolver& fluid, float speed){
+    //Create torch binary array for is_wall
+    vector<float> float_wall(x * y * z);
+    for (int a = 0; a < x; a++){
+        for (int b = 0; b < y; b++){
+            for (int c= 0; c < z; c++){
+                float_wall.push_back(fluid.pipe->is_wall[a][b][c] ? 1.0f: 0.0f);
+            }
+        }
+    }
+    torch::Tensor bin_tensor = torch::from_blob(float_wall.data(), {1, 1, x, y, z}, torch::kFloat32).clone();;
+    bin_tensor.to(torch::kCPU);
+    
+    //Create torch tensor for inputs
+    vector<float> raw_inputs = {fluid.bulk_modulus, fluid.pipe->dx, speed, fluid.ρ, fluid.volume, fluid.μ};
+    torch::Tensor input = torch::from_blob(raw_inputs.data(), {1, 6}, torch::kFloat32).clone();
+    input.to(torch::kCPU);
+
+    //Load model
+    torch::jit::script::Module FluidModel = torch::jit::load("../../Model/models/FluidModel.pt");
+    FluidModel.to(torch::kCPU);
+
+    //Forecast transient pressure
+    FluidModel.eval();
+    torch::NoGradGuard no_grad;
+    torch::Tensor output = FluidModel.forward({bin_tensor, input}).toTensor();
+
+    //Convert output to vector
+    output = output.to(torch::kCPU).contiguous();
+    vector<float> pressure = vector<float>(output.data_ptr<float>(), output.data_ptr<float>() + output.numel());
+
+    //Return false if pressure step does not match
+    if (pressure.size() != step) return false;
+
+    //Update transient pressure
+    float pos_x = fluid.pipe->origin.x;
+    float Lstep = fluid.pipe->length / step;
+    for (int i = 0; i < pressure.size(); i++){
+        fluid.ΔP[i][0] = pos_x;
+        fluid.ΔP[i][1] = pressure[i];
+        pos_x += Lstep;
+    }
+
+    //Return true
+    return true;
+}

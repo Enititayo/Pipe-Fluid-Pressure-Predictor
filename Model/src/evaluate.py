@@ -28,3 +28,9 @@ with torch.no_grad():
 
     #Print results
     print(f"Physics Informed Loss: {total_loss / len(dataload)}")
+
+#Save traced model
+dummy_bin = torch.ones((1, 1, 128, 64, 64), dtype=torch.float32)
+dummy_params = torch.randn((1, 6), dtype=torch.float32) 
+traced_model = torch.jit.trace(model, (dummy_bin, dummy_params))
+traced_model.save("Model/models/FluidModel.pt")

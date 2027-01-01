@@ -113,7 +113,7 @@ void generate_data (){
             //Steady state check
             if (fabsf(Fluid_Sys.mass_out - last_mass_out) < 1e-4f * total_mass){
                 stable++;
-                if (stable > 2000) break;
+                if (stable > 1500) break;
             } else {
                 stable = 0;
             }
