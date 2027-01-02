@@ -2,23 +2,39 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "type": "shell",
-            "label": "Raylib + LibTorch: Build and Run (MSVC)",
-            "command": "cl.exe /std:c++20 /EHsc /MD /O2 /I \"C:\\raylib\\include\" /I \"C:\\Users\\Enititayo Oyewole\\vcpkg\\installed\\x64-windows\\include\\eigen3\" /I \"C:\\libtorch\\include\" /I \"C:\\libtorch\\include\\torch\\csrc\\api\\include\" \"${fileBasename}\" variables.cpp objects.cpp /Fe:\"${fileBasenameNoExtension}.exe\" /link /LIBPATH:\"C:\\raylib\\lib\" /LIBPATH:\"C:\\libtorch\\lib\" raylib.lib opengl32.lib gdi32.lib winmm.lib torch.lib torch_cpu.lib c10.lib ; if ($?) { Copy-Item \"C:\\libtorch\\lib\\*.dll\" -Destination . -Force ; & \".\\${fileBasenameNoExtension}.exe\" }",
-            "options": {
-                "cwd": "${workspaceFolder}\\Simulation\\src"
-            },
+            "type": "process",
+            "label": "CMake: Configure",
+            "command": "cmake",
+            "args": [
+                "-S", ".",
+                "-B", "build",
+                "-G", "Visual Studio 18 2026",
+                "-A", "x64",
+                "-DCMAKE_TOOLCHAIN_FILE=C:/Users/Enititayo Oyewole/vcpkg/scripts/buildsystems/vcpkg.cmake",
+                "-DCMAKE_PREFIX_PATH=C:/libtorch",
+                "-DMAIN_SOURCE=${fileBasename}"
+            ],
+            "options": { "cwd": "${workspaceFolder}/Simulation/src" },
+            "problemMatcher": []
+        },
+        {
+            "type": "process",
+            "label": "CMake: Build",
+            "command": "cmake",
+            "args": ["--build", "build", "--config", "Release"],
+            "options": { "cwd": "${workspaceFolder}/Simulation/src" },
             "problemMatcher": ["$msCompile"],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            },
-            "presentation": {
-                "reveal": "always",
-                "panel": "shared",
-                "focus": true,
-                "clear": true
-            }
+            "dependsOn": ["CMake: Configure"]
+        },
+        {
+            "type": "process",
+            "label": "Raylib: Build and Run",
+            "command": "${workspaceFolder}/Simulation/src/build/Release/${fileBasenameNoExtension}.exe",
+            "options": { "cwd": "${workspaceFolder}/Simulation/src" },
+            "problemMatcher": [],
+            "dependsOn": ["CMake: Build"],
+            "group": { "kind": "build", "isDefault": true },
+            "presentation": { "reveal": "always", "panel": "shared", "focus": true, "clear": true }
         }
     ]
 }

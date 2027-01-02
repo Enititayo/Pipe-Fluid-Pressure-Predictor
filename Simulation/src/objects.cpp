@@ -6,6 +6,7 @@ module;
 #include <raylib.h>
 #include <raymath.h>
 #include <torch/torch.h>
+#include <torch/script.h>
 #include <fstream>
 #include <cstdint>
 #include <memory>
@@ -243,7 +244,7 @@ export class FluidSolver {
             fluidColor = fColor;
             ΔP_curr = 0;
             mass_out = 0;
-            csa = vector<float>(step, 0);
+            csa = vector<float>(step);
             velocity = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             acceleration = vector <vector<vector<Vector3>>>(x, vector<vector<Vector3>> (y, vector<Vector3> (z, {0, 0, 0})));
             Δα = vector <vector<vector<double>>>(x, vector<vector<double>> (y, vector<double> (z, 0)));
@@ -281,6 +282,7 @@ export class FluidSolver {
 
             //Calculate number of grids in a length step
             int step_grids = Lstep / pipe->dx;
+            int f = 0;
 
             //Calculate each pressure step
             for (auto& arr: ΔP){
@@ -353,7 +355,8 @@ export class FluidSolver {
                 arr.at(1) = pressure;
 
                 //Update area variables
-                csa.push_back(R_avg * R_avg * PI);
+                csa[f] = (R_avg * R_avg * PI);
+                f++;
             }
         }
 
@@ -485,7 +488,7 @@ export class FluidSolver {
                         //Apply viscosity
                         Vector3 nudge = ((V_front + V_back + V_up + V_down + V_right + V_left) - Vector3Scale(velocity[a][b][c], 6)) / dx2;
                         float v = μ / ρ;
-                        Vector3 fluidFriction = v * nudge;
+                        Vector3 fluidFriction = Vector3Scale(nudge, v);
 
                         //Create acceleration vector
                         acceleration[a][b][c] = Vector3 {a_x, a_y, a_z} + fluidFriction;
@@ -709,7 +712,7 @@ export bool forecast_pressure_differential(FluidSolver& fluid, float speed){
     bin_tensor.to(torch::kCPU);
     
     //Create torch tensor for inputs
-    vector<float> raw_inputs = {fluid.bulk_modulus, fluid.pipe->dx, speed, fluid.ρ, fluid.volume, fluid.μ};
+    vector<float> raw_inputs = {fluid.bulk_modulus, static_cast<float>(fluid.pipe->dx), speed, fluid.ρ, fluid.volume, fluid.μ};
     torch::Tensor input = torch::from_blob(raw_inputs.data(), {1, 6}, torch::kFloat32).clone();
     input.to(torch::kCPU);
 

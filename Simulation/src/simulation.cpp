@@ -59,7 +59,7 @@ void run_simulation (float rho, float vol,float b_mod, const char* fileName, Vec
         if (mass_left < 0.15 * total_mass) break;
 
         //Calculate velocity each step
-        float v = Fluid_Sys.instantaneous_velocity()
+        float v = Fluid_Sys.instantaneous_velocity();
 
         //Start Drawing
         BeginDrawing();
@@ -130,8 +130,8 @@ void test_model_simulation (){
     Fluid_Eval_Sys.pipe->set_wall();
     Fluid_Eval_Sys.init_fluid_pos();
 
-    //Forecast pressure differential for honey flowing at 2 m/s through a pipe
-    forecast_pressure_differential(Fluid_Eval_Sys, 2);
+    //Forecast pressure differential for honey flowing at 3.2 m/s through a pipe
+    forecast_pressure_differential(Fluid_Eval_Sys, 3.2);
 
     //Create camera
     Camera3D camera {0};
@@ -164,7 +164,7 @@ void test_model_simulation (){
         if (mass_left < 0.99 * total_mass) break;
 
         //Calculate velocity each step
-        float v = Fluid_Eval_Sys.instantaneous_velocity()
+        float v = Fluid_Eval_Sys.instantaneous_velocity();
 
         //Start Drawing
         BeginDrawing();

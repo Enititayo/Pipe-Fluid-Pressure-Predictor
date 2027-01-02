@@ -104,7 +104,7 @@ def physics_informed_loss(predictions, target, input, area):
 if __name__ == "__main__":
     #Load data
     data = FluidDataset("Model/data/pipe_pressure_train.csv")
-    dataload = DataLoader(data, batch_size=16, shuffle=True)
+    dataload = DataLoader(data, batch_size=16, shuffle=True, drop_last=True)
 
     #Create model and important training variables
     model = FluidModel(data[0][0].shape[0], data[0][1].shape[0], data[0][2].shape[0]).to(device)

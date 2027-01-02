@@ -64,12 +64,10 @@ void generate_data (){
         FluidSolver Fluid_Sys {rho, vol, b_mod, filePath, {0, 0, 0}, μ, BLUE};
 
         //Prepare fluid
-        double t3 = GetTime();
         if (!Fluid_Sys.pipe->load_wall(binPath)) {
             Fluid_Sys.pipe->set_wall();
             Fluid_Sys.pipe->save_wall(binPath);
         }
-        double t4 = GetTime();
         Fluid_Sys.init_fluid_pos();
         Fluid_Sys.calculate_pressure_differential(speed);
 
@@ -125,9 +123,6 @@ void generate_data (){
 
         //Populate velocity
         velocity.push_back(Fluid_Sys.instantaneous_velocity());
-
-        //Print out each iteration
-        cout << "Pipe " << i << ", Target: " << speed << "m/s, " << "Time: " << t4 - t3 << ", Actual: " << velocity[i] << "m/s\n";
     }
 
     //Size of array
@@ -135,7 +130,7 @@ void generate_data (){
     int step_1 = (len * 17) / 20;
 
     //Create File
-    fstream file;
+    ofstream file;
 
     //Open file
     file.open("../../Model/data/pipe_pressure_train.csv");
@@ -171,7 +166,7 @@ void generate_data (){
     file.close();
 
     //Create Test Data File
-    fstream fileT;
+    ofstream fileT;
 
     //Open test data file
     fileT.open("../../Model/data/pipe_pressure_test.csv");
